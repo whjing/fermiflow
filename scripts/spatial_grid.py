@@ -962,6 +962,21 @@ def write_spatial_csv(path, rows, source_names, reference):
     write_manifest(path, records, fields)
 
 
+def spatial_comparison_k(root, row, source_names, comparison):
+    """Count background free parameters plus full tested-component parameters."""
+    background_k = sum(count_free_parameters(src) for src in root.findall("source")
+                       if src.get("name") not in source_names)
+    counts = comparison.get("parameter_counts", {})
+    total = background_k
+    for name in source_names:
+        model = row.get(name)
+        if model not in MODEL_TYPES:
+            continue
+        default = 4 if model == "point" else (6 if name.lower() in {"srce", "extend"} else 5)
+        total += int(counts.get(name, {}).get(model, default))
+    return total
+
+
 def compare_likelihood(config_path, reference_tag=None, latex_path=None, csv_path=None):
     """Rank completed gtlike combinations using manifest metadata, not filename rules."""
     base_dir = config_path.parent
@@ -994,7 +1009,7 @@ def compare_likelihood(config_path, reference_tag=None, latex_path=None, csv_pat
             model = Path(input_path[:-len("_input.xml")] + "_minuit.xml")
             try:
                 root = ET.parse(model).getroot()
-                row["k"] = count_free_parameters(root)
+                row["k"] = spatial_comparison_k(root, row, source_names, comparison)
                 if latex_path is not None or csv_path is not None:
                     sources = {source.get("name"): source for source in root.findall("source")}
                     row["fit_notes"] = {}

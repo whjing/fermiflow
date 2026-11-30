@@ -168,3 +168,14 @@ bash ../sbatch/sed_6bin_tslt2/submit_sed_filter.sh
 | [谱与 SED](docs/sed.md) | spectral-grid、分能段与筛选重拟合 |
 | [注意事项与限制](docs/notes.md) | 路径、覆盖、任务衔接、失败结果与统计解释 |
 | [排错](docs/troubleshooting.md) | 错误定位和结果追溯 |
+
+### Spatial-grid AIC counts
+
+Tested point sources count as 4 parameters; extended sources count as 5, except extended `srcE`/`extend`, which count as 6. Absent sources count as 0. Other sources retain their XML free-parameter counts. Common background counts cancel in delta k. Terminal and exports use delta AIC = 2 delta k - delta TS relative to the selected reference. Counts include parameters estimated in the preceding spatial stage. Review counts when parameters were fixed throughout both stages. Override per-source counts with:
+
+```yaml
+comparison:
+  parameter_counts:
+    srcT: {point: 4, gaussian: 5, disk: 5}
+    srcE: {point: 4, gaussian: 6, disk: 6}
+```
