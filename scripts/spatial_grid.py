@@ -963,11 +963,9 @@ def write_spatial_csv(path, rows, source_names, reference):
 
 
 def spatial_comparison_k(root, row, source_names, comparison):
-    """Count background free parameters plus full tested-component parameters."""
-    background_k = sum(count_free_parameters(src) for src in root.findall("source")
-                       if src.get("name") not in source_names)
+    """Count tested-component parameters only; omit common backgrounds."""
     counts = comparison.get("parameter_counts", {})
-    total = background_k
+    total = 0
     for name in source_names:
         model = row.get(name)
         if model not in MODEL_TYPES:

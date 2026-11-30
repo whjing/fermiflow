@@ -171,7 +171,7 @@ bash ../sbatch/sed_6bin_tslt2/submit_sed_filter.sh
 
 ### Spatial-grid AIC counts
 
-Tested point sources count as 4 parameters; extended sources count as 5, except extended `srcE`/`extend`, which count as 6. Absent sources count as 0. Other sources retain their XML free-parameter counts. Common background counts cancel in delta k. Terminal and exports use delta AIC = 2 delta k - delta TS relative to the selected reference. Counts include parameters estimated in the preceding spatial stage. Review counts when parameters were fixed throughout both stages. Override per-source counts with:
+Tested point sources count as 4 parameters; extended sources count as 5, except extended `srcE`/`extend`, which count as 6. Absent sources count as 0. Only tested source components contribute to k; common background parameters are omitted. This comparison assumes identical background freedoms across models; if they differ, these component-only AIC differences do not represent full-model AIC differences. Terminal and exports use delta AIC = 2 delta k - delta TS relative to the selected reference. Counts include parameters estimated in the preceding spatial stage. Review counts when parameters were fixed throughout both stages. Override per-source counts with:
 
 ```yaml
 comparison:
