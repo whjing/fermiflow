@@ -20,6 +20,7 @@ from pathlib import Path
 
 import yaml
 
+from grid_results import print_model_ranks, rank_models, read_minuit_checkpoint
 from edit_model import (
     apply_model_policy,
     apply_model_policy_to_sources,
@@ -35,8 +36,6 @@ MODEL_TYPES = {
 }
 GAUSSIAN_R68_PER_SIGMA = math.sqrt(-2.0 * math.log(1.0 - 0.68))
 DISK_R68_PER_RADIUS = math.sqrt(0.68)
-NLL_RE = re.compile(r"-log\(Likelihood\):\s*([-+]?\d+(?:\.\d*)?(?:[eE][-+]?\d+)?)")
-GTLIKE_DONE_TEXT = "[DONE] gtlike (MINUIT) finished"
 
 
 def parse_args():
@@ -707,36 +706,15 @@ def prepare_gtlike(config_path):
     print(f"Submit script   : {submit_script}")
 
 
-def read_gtlike_result(row):
-    """Read only the final MINUIT likelihood from the stable manifest log."""
-    log_path = Path(row.get("gtlike_log", ""))
-    if not log_path.is_file():
-        return {"status": "log_missing", "complete": False, "nll": None}
-    text = log_path.read_text(encoding="utf-8", errors="replace")
-    values = [float(value) for value in NLL_RE.findall(text)]
-    complete = GTLIKE_DONE_TEXT in text
-    if not values:
-        return {"status": "likelihood_missing", "complete": complete, "nll": None}
-    return {
-        "status": "complete" if complete else "incomplete",
-        "complete": complete,
-        "nll": values[-1],
-    }
-
-
-
-def read_source_ts(log_path, source_names):
+def read_source_ts(text, source_names):
     """Keep the last per-source TS separately for each fitting stage."""
-    path = Path(log_path) if log_path else None
-    if path is None or not path.is_file():
-        return {}
     number = r"([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)"
     ts_value = re.compile(r"^TS value:\s*" + number + r"(?:\s|$)")
     summary = re.compile(r"^TS\((.+)\):\s*" + number + r"(?:\s|$)")
     optimizer = re.compile(r"^Optimizer\s*:\s*(DRMNFB|MINUIT)\s*$")
     values = {name: {} for name in source_names}
     stage = current = None
-    for raw in path.read_text(encoding="utf-8", errors="replace").splitlines():
+    for raw in text.splitlines():
         line = raw.rsplit("|", 1)[-1].strip()
         match = optimizer.match(line)
         if match:
@@ -814,8 +792,6 @@ def read_spatial_errors(output_dir, name, model):
     """Read Fermipy's per-source localization or extension FITS table."""
     if not output_dir:
         return {}
-    from astropy.io import fits
-
     kind = "loc" if model == "point" else "ext"
     suffix = f"{name.lower().replace(' ', '_')}_{kind}.fits"
     directory = Path(output_dir)
@@ -827,20 +803,51 @@ def read_spatial_errors(output_dir, name, model):
         path = matches[0]
 
     try:
+        from astropy.io import fits
+
         with fits.open(path) as hdul:
             table = hdul[f"{kind.upper()}_DATA"].data
             if len(table) != 1:
                 return {}
-            failed = any(key in table.names and not bool(table[0][key])
-                         for key in ("fit_success", "fit_inbounds"))
-            return {"failed": failed, **{
-                key: float(table[0][key])
+            columns = {key.lower(): key for key in table.names}
+            flags = {key: bool(table[0][columns[key]]) for key in ("fit_success", "fit_inbounds") if key in columns}
+            return {**flags, "failed": not all(flags.values()), **{
+                key: float(table[0][columns[key]])
                 for key in ("ra", "dec", "ra_err", "dec_err", "ext_err_hi", "ext_err_lo", "ext_err")
-                if key in table.names
+                if key in columns
             }}
     except (OSError, KeyError, TypeError, ValueError) as error:
         print(f"Cannot read spatial uncertainties from {path}: {error}")
         return {}
+
+
+def logged_spatial_status(path):
+    """Recover explicit per-source outcomes when localization FITS are unavailable."""
+    statuses = {}
+    if not path.is_file():
+        return statuses
+    current = None
+    with path.open(encoding="utf-8", errors="replace") as handle:
+        for line in handle:
+            if "GTAnalysis.setup(): Running setup" in line:
+                statuses.clear()
+                current = None
+            match = re.search(r"GTAnalysis\.(?:localize|extension)\(\): Running (?:localization|extension fit) for (.+)$", line)
+            if match:
+                current = match[1].strip()
+                statuses[current] = "unknown"
+            elif current and "Localization failed." in line:
+                statuses[current] = "localization failed"
+            elif current and "Localization succeeded." in line:
+                statuses[current] = "ok"
+            elif current and "Finished extension fit." in line:
+                statuses[current] = "extension completed"
+            elif "Adopting failed-localization candidate for " in line:
+                name = line.partition("Adopting failed-localization candidate for ")[2].partition(" in the model:")[0]
+                statuses[name] = "localization failed"
+            if "Finished localization." in line or "Finished extension fit." in line:
+                current = None
+    return statuses
 
 
 def spatial_table_values(source, model, errors):
@@ -942,7 +949,9 @@ def write_spatial_csv(path, rows, source_names, reference):
                           delta_ts=2 * (reference["nll"] - row["nll"]) if reference else "",
                           delta_k=row.get("delta_k", ""), delta_aic=row.get("delta_aic", ""),
                           reference=reference["tag"] if reference else "",
-                          notes="; ".join(note for note in row.get("fit_notes", {}).values() if note))
+                          notes=row["notes"], spatial_fit_status=row["source_statuses"].get(name, "not applicable"),
+                          rank_likelihood=row["rank_likelihood"], rank_AIC=row["rank_AIC"],
+                          minuit_hesse=row["minuit_hesse"], final_model=row["final_model"])
             record.update({key: row.get("source_ts", {}).get(name, {}).get(key, "")
                            for key in ("ts_minuit", "ts_summary", "ts_drmnfb")})
             values = row.get("latex_spatial", {}).get(name, ("", "", ""))
@@ -958,7 +967,8 @@ def write_spatial_csv(path, rows, source_names, reference):
     fields = ["tag", "component_count", "source", "spatial_model",
               "ra", "ra_err_hi", "ra_err_lo", "dec", "dec_err_hi", "dec_err_lo",
               "r68", "r68_err_hi", "r68_err_lo", "nll", "k", "delta_ts", "delta_k",
-              "delta_aic", "reference", "ts_minuit", "ts_summary", "ts_drmnfb", "notes"]
+              "delta_aic", "reference", "ts_minuit", "ts_summary", "ts_drmnfb", "notes",
+              "rank_likelihood", "rank_AIC", "spatial_fit_status", "minuit_hesse", "final_model"]
     write_manifest(path, records, fields)
 
 
@@ -984,89 +994,85 @@ def compare_likelihood(config_path, reference_tag=None, latex_path=None, csv_pat
     rows = read_manifest(manifest)
     source_names = [item["name"] for item in grid.get("sources", [])]
 
+    comparison = grid.get("comparison", {})
+    reference_tag = reference_tag or comparison.get("reference")
+    spatial_log_dir = resolve_path((grid.get("slurm") or {}).get("log_dir"), base_dir)
+    if spatial_log_dir is None:
+        spatial_log_dir = output_root / "logs" / "spatial_grid"
     completed = []
     for row in rows:
-        row.update(read_gtlike_result(row))
-        if row["complete"] and row["nll"] is not None:
-            completed.append(row)
+        input_path = row.get("reloc_input_model", "")
+        if not input_path.endswith("_input.xml"):
+            print(f"Skip {row['tag']}: missing relocated input path")
+            continue
+        model = Path(input_path[:-len("_input.xml")] + "_minuit.xml")
+        try:
+            nll, hesse, text = read_minuit_checkpoint(Path(row.get("gtlike_log", "")), model)
+            root = ET.parse(model).getroot()
+        except (OSError, ET.ParseError, ValueError) as error:
+            print(f"Skip {row['tag']}: {error}")
+            continue
+        row.update(nll=nll, k=spatial_comparison_k(root, row, source_names, comparison),
+                   complete=True, status="complete", minuit_hesse=hesse, final_model=str(model))
+        if csv_path is not None:
+            row["source_ts"] = read_source_ts(text, source_names)
+
+        sources = {source.get("name"): source for source in root.findall("source")}
+        spatial_log = spatial_log_dir / f"{row['tag']}_spatial.log"
+        if not spatial_log.is_file():
+            spatial_log = Path(row["output_dir"]) / "fermipy.log"
+        logged = logged_spatial_status(spatial_log)
+        row["latex_spatial"] = {}
+        statuses = {}
+        for name in source_names:
+            shape = row.get(name)
+            if shape not in MODEL_TYPES:
+                statuses[name] = "absent"
+                continue
+            errors = read_spatial_errors(row["output_dir"], name, shape)
+            kind = "localization" if shape == "point" else "extension"
+            status = logged.get(name, "unknown")
+            if errors.get("failed"):
+                status = f"{kind} out of bounds" if errors.get("fit_inbounds") is False else f"{kind} failed"
+            elif errors.get("fit_success"):
+                status = "ok"
+            statuses[name] = status
+            if latex_path is not None or csv_path is not None:
+                if "failed" in status or "out of bounds" in status:
+                    errors = {}
+                row["latex_spatial"][name] = spatial_table_values(sources.get(name), shape, errors)
+
+        row["source_statuses"] = statuses
+        row["spatial_fits"] = "; ".join(f"{name}: {status}" for name, status in statuses.items())
+        row["notes"] = "; ".join(f"{name}: {status}" for name, status in statuses.items()
+                                 if status not in ("ok", "extension completed", "absent"))
+        completed.append(row)
 
     print(f"Configured combinations : {len(rows)}")
     print(f"Completed gtlike models : {len(completed)}")
     if not completed:
-        print("No completed gtlike logs are available yet.")
+        print("No completed fits with a readable MINUIT XML.")
         return
-
-    comparison = grid.get("comparison", {})
-    reference_tag = reference_tag or comparison.get("reference")
-    for row in completed:
-        row["k"] = None
-        if csv_path is not None:
-            row["source_ts"] = read_source_ts(row.get("gtlike_log"), source_names)
-        input_path = row.get("reloc_input_model", "")
-        if input_path.endswith("_input.xml"):
-            model = Path(input_path[:-len("_input.xml")] + "_minuit.xml")
-            try:
-                root = ET.parse(model).getroot()
-                row["k"] = spatial_comparison_k(root, row, source_names, comparison)
-                if latex_path is not None or csv_path is not None:
-                    sources = {source.get("name"): source for source in root.findall("source")}
-                    row["fit_notes"] = {}
-                    for name in source_names:
-                        if row.get(name) not in MODEL_TYPES:
-                            continue
-                        errors = read_spatial_errors(row.get("output_dir"), name, row[name])
-                        row["fit_notes"][name] = (
-                            f"{name}: {'localization' if row[name] == 'point' else 'extension'} fit failed or out of bounds"
-                            if errors.get("failed") else
-                            ("" if errors else f"{name}: spatial fit status unavailable")
-                        )
-                    row["latex_spatial"] = {
-                        name: spatial_table_values(
-                            sources.get(name), row[name],
-                            read_spatial_errors(row.get("output_dir"), name, row[name]),
-                        )
-                        for name in source_names if row.get(name) in MODEL_TYPES
-                    }
-            except (OSError, ET.ParseError) as error:
-                print(f"Cannot count free parameters for {row['tag']}: {error}")
-        else:
-            print(f"No relocated input path for {row['tag']}; k is unavailable.")
-
-    with_k = [row for row in completed if row["k"] is not None]
     if reference_tag:
-        reference = next((row for row in with_k if row["tag"] == reference_tag), None)
+        reference = next((row for row in completed if row["tag"] == reference_tag), None)
         if reference is None:
             raise ValueError(f"Reference model must be completed and have a readable MINUIT XML: {reference_tag}")
     else:
-        reference = min(with_k, key=lambda row: row["nll"] + row["k"], default=None)
-    print(f"AIC reference: {reference['tag'] if reference else 'unavailable'}")
+        reference = min(completed, key=lambda row: row["nll"] + row["k"])
+    print(f"Reference model: {reference['tag']}")
 
-    best = min(row["nll"] for row in completed)
-    ordered = sorted(completed, key=lambda item: item["nll"])
-    print("\nAll completed models")
-    print("--------------------")
-    print(
-        f"{'rank':>4}  {'model':<40}  {'-logL':>15}  {'ΔTS vs ref':>14}  "
-        f"{'k':>5}  {'Δk':>5}  {'ΔAIC':>10}"
-    )
-    for rank, row in enumerate(ordered, start=1):
-        row["rank"] = rank
-        row["delta_ts_from_best"] = 2.0 * (row["nll"] - best)
-        row["delta_ts"] = 2.0 * (reference["nll"] - row["nll"]) if reference else ""
-        row["reference"] = reference["tag"] if reference else ""
-        delta_ts_text = f"{row['delta_ts']:.2f}" if reference else "N/A"
-        k_text = "N/A" if row["k"] is None else str(row["k"])
-        delta_k_text = delta_aic_text = "N/A"
-        if reference is not None and row["k"] is not None:
-            delta_k = row["k"] - reference["k"]
-            delta_aic = 2.0 * (delta_k + row["nll"] - reference["nll"])
-            row.update(delta_k=delta_k, delta_aic=delta_aic, aic_reference=reference["tag"])
-            delta_k_text = str(delta_k)
-            delta_aic_text = f"{delta_aic:.2f}"
-        print(
-            f"{rank:4d}  {row['tag']:<40}  {row['nll']:15.2f}  "
-            f"{delta_ts_text:>14}  {k_text:>5}  {delta_k_text:>5}  {delta_aic_text:>10}"
-        )
+    rank_models(completed, "nll")
+    ordered = sorted(completed, key=lambda row: row["rank_likelihood"])
+    best = ordered[0]["nll"]
+    print("\nAll completed models (command-line MINUIT)")
+    for row in ordered:
+        row["rank"] = row["rank_likelihood"]
+        row["delta_ts_from_best"] = 2 * (row["nll"] - best)
+        row["delta_ts"] = 2 * (reference["nll"] - row["nll"])
+        row["delta_k"] = row["k"] - reference["k"]
+        row["delta_aic"] = 2 * row["delta_k"] - row["delta_ts"]
+        row["reference"] = row["aic_reference"] = reference["tag"]
+    print_model_ranks(ordered, "nll", spatial=True)
 
     print_source_comparisons(ordered, source_names)
     print("\nOptional-source contribution tests")
@@ -1091,6 +1097,7 @@ def compare_likelihood(config_path, reference_tag=None, latex_path=None, csv_pat
         "complete",
         "status",
         "gtlike_log",
+        "rank_likelihood", "rank_AIC", "minuit_hesse", "final_model", "spatial_fits", "notes",
         *source_names,
     ]
     if latex_path is not None:

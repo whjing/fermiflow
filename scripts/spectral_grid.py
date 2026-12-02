@@ -4,10 +4,10 @@ import argparse
 import csv
 import itertools
 import math
-import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+from grid_results import print_model_ranks, rank_models, read_minuit_checkpoint
 from spatial_grid import (load_grid_config, resolve_path, file_label,
                           resolve_slurm_config, write_gtlike_sbatch,
                           write_submit_script, load_model_policy,
@@ -146,22 +146,11 @@ def fit_result(row):
     log, model = Path(row["log"]), Path(row["final_model"])
     if not log.is_file() or not model.is_file():
         raise ValueError("log or final XML missing")
-    latest = nll = None
-    text = log.read_text(errors="replace")
-    for line in text.splitlines():
-        match = re.search(r"-log\(Likelihood\):\s*([-+]?\d+(?:\.\d*)?(?:[eE][-+]?\d+)?)", line)
-        if match:
-            latest = float(match[1])
-        if "[DONE] gtlike (MINUIT) finished" in line:
-            nll = latest
-    if nll is None or not math.isfinite(nll) or "Model fitting workflow completed." not in text:
-        raise ValueError("MINUIT/workflow not completed")
-    if "Traceback (most recent call last)" in text:
-        raise ValueError("log contains a traceback")
+    nll, hesse, text = read_minuit_checkpoint(log, model)
     k = sum(p.get("free") == "1" for p in ET.parse(model).getroot().iter("parameter"))
     warnings = "; ".join(dict.fromkeys(line.strip() for line in text.splitlines()
                                      if "WARNING" in line or "return code" in line))
-    return dict(row, neg_log_likelihood=nll, k=k, notes=warnings)
+    return dict(row, neg_log_likelihood=nll, k=k, minuit_hesse=hesse, notes=warnings)
 
 
 def compare(path, reference=None, csv_path=None):
@@ -180,14 +169,16 @@ def compare(path, reference=None, csv_path=None):
     ref = next((r for r in completed if r["tag"] == reference), None) if reference else min(completed, key=lambda r: r["neg_log_likelihood"] + r["k"])
     if ref is None:
         raise ValueError(f"Reference is not completed: {reference}")
-    completed.sort(key=lambda r: r["neg_log_likelihood"] + r["k"])
-    for rank, row in enumerate(completed, 1):
-        row["rank"] = rank
+    rank_models(completed, "neg_log_likelihood")
+    completed.sort(key=lambda row: row["rank_AIC"])
+    print(f"Reference model: {ref['tag']} (command-line MINUIT)")
+    for row in completed:
+        row["rank"] = row["rank_AIC"]
         row["delta_ts"] = 2 * (ref["neg_log_likelihood"] - row["neg_log_likelihood"])
         row["delta_k"] = row["k"] - ref["k"]
         row["delta_aic"] = 2 * row["delta_k"] - row["delta_ts"]
         row["reference"] = ref["tag"]
-        print(f"{rank:3} {row['tag']:45} -logL={row['neg_log_likelihood']:.2f} k={row['k']} deltaTS={row['delta_ts']:.2f} deltaAIC={row['delta_aic']:.2f}")
+    print_model_ranks(completed, "neg_log_likelihood")
     write_csv(csv_path or output / "spectral_comparison.csv", completed)
     # Compare one source at a time, holding all other spectral choices equal.
     pairs = []
