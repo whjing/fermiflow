@@ -23,27 +23,27 @@ PROTECTED_SOURCES = {
 JOBS = [
     # (
     #     Path("../logs/sed_6bin/sed-6bin-01-1992814.log"),
-    #     Path("../products_100MeV/bin_01_0p10-0p41GeV/kes27_sed_6bin01_input.xml"),
+    #     Path("../products_100MeV-500GeV/bin_01_0p10-0p41GeV/kes27_sed_6bin01_input.xml"),
     # ),
     # (
     #     Path("../logs/sed_6bin/sed-6bin-02-1992815.log"),
-    #     Path("../products_100MeV/bin_02_0p41-1p71GeV/kes27_sed_6bin02_input.xml"),
+    #     Path("../products_100MeV-500GeV/bin_02_0p41-1p71GeV/kes27_sed_6bin02_input.xml"),
     # ),
     # (
     #     Path("../logs/sed_6bin/sed-6bin-03-1992816.log"),
-    #     Path("../products_100MeV/bin_03_1p71-7p07GeV/kes27_sed_6bin03_input.xml"),
+    #     Path("../products_100MeV-500GeV/bin_03_1p71-7p07GeV/kes27_sed_6bin03_input.xml"),
     # ),
     # (
     #     Path("../logs/sed_6bin/sed-6bin-04-1992817.log"),
-    #     Path("../products_100MeV/bin_04_7p07-29p24GeV/kes27_sed_6bin04_input.xml"),
+    #     Path("../products_100MeV-500GeV/bin_04_7p07-29p24GeV/kes27_sed_6bin04_input.xml"),
     # ),
     (
         Path("../logs/sed_6bin/sed-6bin-06-1992819.log"),
-        Path("../products_100MeV/bin_05_29p24-120p91GeV/kes27_sed_6bin05_input.xml"),
+        Path("../products_100MeV-500GeV/bin_05_29p24-120p91GeV/kes27_sed_6bin05_input.xml"),
     ),
     # (
     #     Path("../logs/sed_6bin/sed-6bin-06-1992819.log"),
-    #     Path("../products_100MeV/bin_06_120p91-500p00GeV/kes27_sed_6bin06_input.xml"),
+    #     Path("../products_100MeV-500GeV/bin_06_120p91-500p00GeV/kes27_sed_6bin06_input.xml"),
     # ),
 
 ]

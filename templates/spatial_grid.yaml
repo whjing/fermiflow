@@ -2,68 +2,68 @@
 # and energy labels in file paths. Edit source names, template paths, and
 # optional Slurm settings before generating jobs.
 
-base:
+base:  # 各模型组合共用的输入和输出
   # CHANGE ME: XML containing every source that may appear in any hypothesis.
-  input_model: ../shared/__TARGET___model_16yr.xml
-  spatial_template: ../configs/spatial___TARGET_____ENERGY_LABEL__.yaml
-  output_root: ../products___ENERGY_LABEL__/spatial_grid
+  input_model: ../shared/__TARGET___model_16yr.xml  # 输入源模型 XML
+  spatial_template: ../config/spatial_fit.yaml  # 组合共用的空间拟合配置
+  output_root: ../products___ENERGY_LABEL__-500GeV/spatial_grid  # 本次模型网格的输出根目录
   # Applied when writing each <tag>_spatial.xml.
-  # model_policy: ../configs/model_policy_spatial.yaml
+  # model_policy: ../config/model_policy_spatial.yaml  # 自由参数策略配置文件
 
 # Output tags follow this order: source-P/G/D/N (point/Gaussian/disk/absent).
 # Tags name all combination directories, XML, YAML, region and sbatch files.
-sources:
+sources:  # 源名须与输入 XML 完全一致
   # Every source name must exactly match the input XML.
-  - name: __TARGET__
-    include: [true]
-    models: [point, gaussian, disk]
+  - name: __TARGET__  # 输入 XML 中的源名
+    include: [true]  # 是否测试包含和移除该源
+    models: [point, gaussian, disk]  # 参与组合的候选模型
     # Supply r68 only when an extended model cannot inherit a radial width.
-    seed:
+    seed:  # 拟合起始位置或延展尺度
       # ra: 0.0                 # optional, degrees; otherwise use XML value
       # dec: 0.0                # optional, degrees; otherwise use XML value
       r68: 0.3                  # CHANGE ME if Gaussian/Disk is tested; degrees
 
   # Example optional companion: uncomment and replace the name/models.
-  # - name: candidate_source
-  #   include: [true, false]
-  #   models: [point]
+  # - name: candidate_source  # 输入 XML 中的源名
+  #   include: [true, false]  # 是否测试包含和移除该源
+  #   models: [point]  # 参与组合的候选模型
 
-slurm:
+slurm:  # 批处理作业设置
   conda_env: fermi             # CHANGE ME if your environment has another name
   # conda_sh: /path/to/conda.sh  # Optional if `conda` is unavailable in Slurm
-  working_dir: ../scripts
+  working_dir: ../scripts  # 批处理命令执行目录
   # nodes: [node001, node002]   # Optional; omit to let Slurm choose
-  sbatch_dir: ../sbatch/spatial_grid
-  log_dir: ../logs/spatial_grid
+  sbatch_dir: ../products___ENERGY_LABEL__-500GeV/spatial_grid/sbatch  # 生成 Slurm 脚本的目录
+  log_dir: ../products___ENERGY_LABEL__-500GeV/spatial_grid/logs  # 任务日志目录
 
-gtlike:
+gtlike:  # 似然拟合阶段设置
   # CHANGE ME: project YAML, not an XML model.
-  project_config: ../configs/__TARGET_____ENERGY_LABEL__.yaml
+  project_config: ../config/proj___ENERGY_LABEL__.yaml  # 对应能段的项目配置文件
   # Defaults to base.input_model. It supplies spectra/backgrounds unchanged;
   # only best-fit spatial parameters are inserted into each reloc input XML.
-  # template_model: ../products___ENERGY_LABEL__/__ANALYSIS_NAME___model.xml
-  # model_policy: ../configs/model_policy_like.yaml
-  slurm:
-    sbatch_dir: ../sbatch/gtlike_grid
-    log_dir: ../logs/gtlike_grid
+  # template_model: ../products___ENERGY_LABEL__-500GeV/__ANALYSIS_NAME___model.xml  # 提供 gtlike 输入谱参数的 XML
+  # model_policy: ../config/model_policy_like.yaml  # 自由参数策略配置文件
+  slurm:  # 批处理作业设置
+    sbatch_dir: ../products___ENERGY_LABEL__-500GeV/spatial_grid/sbatch  # 生成 Slurm 脚本的目录
+    log_dir: ../products___ENERGY_LABEL__-500GeV/spatial_grid/logs  # 任务日志目录
 
-comparison:
-  # reference: my_target-P-extend-G  # Optional exact tag; defaults to lowest AIC
-  output: ../products___ENERGY_LABEL__/spatial_grid/likelihood_comparison.csv
+comparison:  # 模型比较设置
+  # reference: myTarget-P-extend-G  # Optional exact tag; defaults to lowest AIC
+  output: ../products___ENERGY_LABEL__-500GeV/spatial_grid/likelihood_comparison.csv  # 比较表或绘图结果的输出路径
 
 # Optional common TS-map plot after spatial jobs finish.
-# plot:
+# plot:  # 空间拟合可视化设置
 #   position_comparison: true # Also compare fitted vs input positions and r68
 #   position_coordinates: absolute # RA/Dec in degrees; offset for differences in arcmin
 #   # position_output: ../figures/spatial_positions.png
 #   # position_csv: ../figures/spatial_positions.csv
-#   tsmap: ../products___ENERGY_LABEL__/__ANALYSIS_NAME___tsmap.fits
-#   radio_contours: ../shared/regions/__TARGET__-radio.ctr
-#   output: ../figures/__TARGET___spatial_grid.png
+#   tsmap: ../products___ENERGY_LABEL__-500GeV/__ANALYSIS_NAME___tsmap.fits  # 用于叠加空间模型的 TS 图
+#   radio_contours: ../shared/regions/__TARGET__-radio.ctr  # 射电等高线文件
+#   output: ../figures/__TARGET___spatial_grid.png  # 比较表或绘图结果的输出路径
 #   center: {ra: 0.0, dec: 0.0} # Optional ICRS degrees; set together with size
 #   size: 2.0                  # Sky field side length in degrees; omit both for full TS map
-#   ncols: 4
-#   cmap: inferno
-#   power_gamma: 1.0
-#   vmin: -1.0
-#   vmax_percentile: 99.99
+#   ncols: 4  # 每行子图数量
+#   cmap: inferno  # 颜色映射名称
+#   power_gamma: 1.0  # 色阶幂指数
+#   vmin: -1.0  # 色阶下限
+#   vmax_percentile: 99.99  # 决定色阶上限的百分位数

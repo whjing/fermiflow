@@ -5,8 +5,8 @@
 ## 单模型空间拟合
 
 ```bash
-fermiflow init --mode spatial --config ../configs/spatial_fit.yaml --target my_target --energy-label 1GeV
-fermiflow spatial --config ../configs/spatial_fit.yaml
+fermiflow init --mode spatial --config ../config/spatial_fit.yaml --target myTarget --energy-label 1GeV
+fermiflow spatial --config ../config/spatial_fit.yaml
 ```
 
 空间 YAML 的 `fermipy.data` 设置 GTI、Spacecraft、ltcube；`fermipy.model.catalogs` 指向输入 XML，`fermipy.selection` 设置能段、中心及 MET 起止时间。
@@ -26,17 +26,17 @@ sources:
 ## 批量生成空间模型组合
 
 ```bash
-fermiflow init --mode spatial-grid --config ../configs/grid_1GeV.yaml --target my_target --energy-label 1GeV
+fermiflow init --mode spatial-grid --config ../config/grid_1GeV.yaml --target myTarget --energy-label 1GeV
 ```
 
 例如当前项目的4×2×2实验：
 
 ```yaml
 base:
-  input_model: ../products_1GeV/init_spatial.xml
-  spatial_template: spatial_fit.yaml
-  output_root: ../products_1GeV/spatial_grid
-  model_policy: model_policy_spatial.yaml
+  input_model: ../products_1GeV-500GeV/init_spatial.xml
+  spatial_template: ../config/spatial_fit.yaml
+  output_root: ../products_1GeV-500GeV/spatial_grid
+  model_policy: ../config/model_policy_spatial.yaml
 sources:
   - name: srcT
     include: [true, false]
@@ -51,15 +51,15 @@ sources:
     models: [gaussian, disk]
 slurm:
   working_dir: ../scripts
-  sbatch_dir: ../products_1GeV/spatial_grid/sbatch
-  log_dir: ../products_1GeV/spatial_grid/logs
+  sbatch_dir: ../products_1GeV-500GeV/spatial_grid/sbatch
+  log_dir: ../products_1GeV-500GeV/spatial_grid/logs
 gtlike:
-  project_config: proj_1GeV.yaml
-  template_model: ../products_1GeV/init_spatial.xml
-  model_policy: model_policy_like.yaml
+  project_config: ../config/proj_1GeV.yaml
+  template_model: ../products_1GeV-500GeV/init_spatial.xml
+  model_policy: ../config/model_policy_like.yaml
   slurm:
-    sbatch_dir: ../products_1GeV/spatial_grid/sbatch
-    log_dir: ../products_1GeV/spatial_grid/logs
+    sbatch_dir: ../products_1GeV-500GeV/spatial_grid/sbatch
+    log_dir: ../products_1GeV-500GeV/spatial_grid/logs
 comparison:
   reference: srcT-P-srcP-P-srcE-G
 ```
@@ -69,8 +69,8 @@ comparison:
 省略seed时继承XML坐标和径向尺度；给出ra、dec只替换对应分量。`seed.r68` 单位度，转换为Gaussian的 \(\sigma=r_{68}/1.5096\) 或Disk的 \(R=r_{68}/\sqrt{0.68}\)。`base.model_policy` 在写入组合XML前应用。
 
 ```bash
-fermiflow spatial-grid --config ../configs/grid_1GeV.yaml
-bash ../products_1GeV/spatial_grid/sbatch/submit_spatial.sh
+fermiflow spatial-grid --config ../config/grid_1GeV.yaml
+bash ../products_1GeV-500GeV/spatial_grid/sbatch/submit_spatial.sh
 ```
 
 输出：
@@ -95,8 +95,8 @@ manifest记录各组合的模型、源形态、配置、输出和任务路径。
 空间任务完成后：
 
 ```bash
-fermiflow spatial-grid --config ../configs/grid_1GeV.yaml --prepare-gtlike
-bash ../products_1GeV/spatial_grid/sbatch/submit_like.sh
+fermiflow spatial-grid --config ../config/grid_1GeV.yaml --prepare-gtlike
+bash ../products_1GeV-500GeV/spatial_grid/sbatch/submit_like.sh
 ```
 
 `_reloc_input.xml` 从 `gtlike.template_model` 复制（默认 `base.input_model`），保留谱参数、背景和free状态，再插入对应 `_spatial_final.xml` 的受检源空间模型、坐标、尺度，并删除N源。`gtlike.model_policy` 覆盖自由参数策略，省略时继承base策略，显式null时保留模板原状态。
@@ -128,7 +128,7 @@ Fermipy `_spatial_final_00.xml` 会规范化为 `_spatial_final.xml`；旧结果
 ## 比较 likelihood 和导出 CSV
 
 ```bash
-fermiflow spatial-grid --config ../configs/grid_1GeV.yaml --compare-likelihood --reference srcT-P-srcP-P-srcE-G --csv ../products_1GeV/spatial_grid/results.csv
+fermiflow spatial-grid --config ../config/grid_1GeV.yaml --compare-likelihood --reference srcT-P-srcP-P-srcE-G --csv ../products_1GeV-500GeV/spatial_grid/results.csv
 ```
 
 reference优先采用命令行，然后是 `comparison.reference`，未指定时选最小AIC。终端按likelihood排序，输出k、ΔTS、Δk、ΔAIC。`k` 从最终MINUIT XML的free=1计数。
@@ -140,10 +140,10 @@ $$
 
 默认 `likelihood_comparison.csv` 保存模型汇总；`--csv` 逐源输出tag、源名、形态、坐标/误差、r68/误差、模型统计量、reference与notes。模型统计量在该组合每个源行重复。浮点数保留两位小数，差值先用原始精度计算。
 
-`ts_minuit`、`ts_summary`、`ts_drmnfb` 分别是各受检源在MINUIT源块、后续summary、DRMNFB源块的最后有效TS；缺失留空。定位/延展失败或越界写入notes，误差读取匹配的Fermipy LOC_DATA/EXT_DATA FITS。
+`ts_minuit`、`ts_summary`、`ts_drmnfb` 分别是各受检源在MINUIT源块、后续 pyLikelihood 重拟合、DRMNFB源块的最后有效TS；缺失留空。定位/延展失败或越界写入notes，误差读取匹配的Fermipy LOC_DATA/EXT_DATA FITS。
 
 ```bash
-python -m scripts.csv_to_tex ../products_1GeV/spatial_grid/results.csv ../products_1GeV/spatial_grid/results.tex
+python -m scripts.csv_to_tex ../products_1GeV-500GeV/spatial_grid/results.csv ../products_1GeV-500GeV/spatial_grid/results.tex
 ```
 
 转换生成九列AASTeX数据行，放入 `\startdata`、`\enddata` 之间，加载multirow；notes保存为TeX注释。旧 `--latex` 接口仍可直接输出数据行。
@@ -152,7 +152,7 @@ python -m scripts.csv_to_tex ../products_1GeV/spatial_grid/results.csv ../produc
 
 ```yaml
 plot:
-  tsmap: ../products_1GeV/tsmap-srcT-srcP.fits
+  tsmap: ../products_1GeV-500GeV/tsmap-srcT-srcP.fits
   radio_contours: ../regions/radio.ctr
   output: ../figures/spatial_grid.png
   center: {ra: 238.885, dec: -53.283}
@@ -166,7 +166,7 @@ plot:
 ```
 
 ```bash
-fermiflow spatial-grid --config ../configs/grid_1GeV.yaml --plot
+fermiflow spatial-grid --config ../config/grid_1GeV.yaml --plot
 ```
 
 组合图使用共同TS map、统一colorbar和各组region，可叠加射电 `.ctr`。center和size指定视野，两者省略或同时null显示TS map全图。`power_gamma=0.5` 是平方根颜色拉伸，1.0为线性。

@@ -631,9 +631,9 @@ class FermiTarget:
         model_stem, model_ext = os.path.splitext(str(model_file))
         if model_stem.endswith("_minuit"):
             model_stem = model_stem[:-len("_minuit")]
-        summary_model = model_stem + "_summary" + (model_ext or ".xml")
-        like.logLike.writeXml(summary_model)
-        logger.info("Python summary fit model: %s", summary_model)
+        python_model = model_stem + "_pyLikelihood" + (model_ext or ".xml")
+        like.logLike.writeXml(python_model)
+        logger.info("pyLikelihood MINUIT refit XML: %s", python_model)
 
         neg_log_likelihood = -like.logLike.value()
         ts_values = {}
@@ -755,7 +755,7 @@ class FermiTarget:
                 available_summary_sources.append(source_name)
             else:
                 logger.warning(
-                    "Fit summary skipped: source '%s' is not in the final model.",
+                    "pyLikelihood source skipped: source '%s' is not in the final model.",
                     source_name,
                 )
 

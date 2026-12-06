@@ -1,20 +1,20 @@
 # Paths below are relative to this YAML. The project itself uses its usual path rules.
-base:
+base:  # 各模型组合共用的输入和输出
   # CHANGE ME: final spatial fit XML; positions/widths are fixed during spectral fits.
-  input_model: ../products_1GeV/spatial_grid/srcT-P-srcP-P-srcE-G/srcT-P-srcP-P-srcE-G_reloc_minuit.xml
-  project_config: proj_100MeV.yaml  # CHANGE ME: prepare 100--500000 MeV data first
-  output_root: ../products_100MeV/spectral_grid
-  # model_policy: model_policy_spectral.yaml  # Optional background/free-parameter policy
-sources:
+  input_model: ../products_1GeV-500GeV/spatial_grid/srcT-P-srcP-P-srcE-G/srcT-P-srcP-P-srcE-G_reloc_minuit.xml  # 输入源模型 XML
+  project_config: ../config/proj_100MeV.yaml  # CHANGE ME: prepare 100--500000 MeV data first
+  output_root: ../products_100MeV-500GeV/spectral_grid  # 本次模型网格的输出根目录
+  # model_policy: ../config/model_policy_spectral.yaml  # Optional background/free-parameter policy
+sources:  # 源名须与输入 XML 完全一致
   - name: srcT                    # CHANGE ME: exact XML source name
-    models: [pl, lp]
+    models: [pl, lp]  # 参与组合的候选模型
   # Uncomment to test all 2x2 combinations for two sources.
-  # - name: srcP
-  #   models: [pl, lp]
+  # - name: srcP  # 输入 XML 中的源名
+  #   models: [pl, lp]  # 参与组合的候选模型
   # A single choice such as [pl] also works.
-slurm:
-  working_dir: ../scripts
-  # conda_sh: /path/to/miniforge3/etc/profile.d/conda.sh
+slurm:  # 批处理作业设置
+  working_dir: ../scripts  # 批处理命令执行目录
+  # conda_sh: /path/to/miniforge3/etc/profile.d/conda.sh  # Conda shell 初始化脚本
 # CPU count=1, Conda environment=fermi; submissions are separated by 3 seconds.
-comparison:
+comparison:  # 模型比较设置
   reference: srcT-PL              # CHANGE ME if testing multiple sources

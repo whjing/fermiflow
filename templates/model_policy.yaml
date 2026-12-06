@@ -1,32 +1,32 @@
 # Generic free-parameter policy for `fermiflow model` or `--model-policy`.
 # This is independent from the project YAML.
 
-radial:
+radial:  # 按离 ROI 中心的角距离划分策略
   # If this centre is omitted, each source's ROI_Center_Distance XML attribute
   # is used. Uncomment and replace both values for another reference centre.
-  # center: {ra: 0.0, dec: 0.0}
-  zones:
+  # center: {ra: 0.0, dec: 0.0}  # 用于计算角距离的赤道坐标（度）
+  zones:  # 径向分区，按最大半径递增
     - {max_radius: 3.0, policy: spectral}  # norm + fitted spectral shape
     - {max_radius: 5.0, policy: norm}      # normalization only
-  outside_policy: fixed
+  outside_policy: fixed  # 最外分区以外源的自由参数策略
 
 # Keep the diffuse-background normalizations free.
-background_norms: [gll_iem_v07, iso_P8R3_SOURCE_V3_v1]
+background_norms: [gll_iem_v07, iso_P8R3_SOURCE_V3_v1]  # 释放归一化的弥散背景源名
 
 # Explicit rules override radial rules. Names must exactly match the XML.
-# sources:
-#   my_target: spectral
-#   nearby_source: norm
+# sources:  # 源名须与输入 XML 完全一致
+#   myTarget: spectral  # 目标源的自由参数策略
+#   nearby_source: norm  # 邻源的自由参数策略
 
 # Optional: apply a separate radial policy only to faint sources from a
 # previous gtlike *_results.dat file.  If ``radial.center`` is set above, this
 # block inherits it unless it supplies its own center.
-# ts_filter:
-#   results_file: ../products_1GeV/my_target_minuit_results.dat
-#   threshold: 25.0
-#   radial:
-#     zones:
+# ts_filter:  # 根据先前拟合的 TS 调整自由参数
+#   results_file: ../products_1GeV-500GeV/myTarget_minuit_results.dat  # 与该次拟合对应的 MINUIT 结果文件
+#   threshold: 25.0  # 仅对低于此 TS 的源应用策略
+#   radial:  # 按离 ROI 中心的角距离划分策略
+#     zones:  # 径向分区，按最大半径递增
 #       - {max_radius: 5.0, policy: norm}
-#     outside_policy: fixed
+#     outside_policy: fixed  # 最外分区以外源的自由参数策略
 #   # Used only if ts_filter.radial is omitted.
-#   policy: fixed
+#   policy: fixed  # 符合条件的源采用的自由参数策略

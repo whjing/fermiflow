@@ -53,11 +53,21 @@ def rank_models(rows, nll_key):
 
 
 def print_model_ranks(rows, nll_key, *, spatial=False):
-    width = max(len(row["tag"]) for row in rows) + 2
-    print(f"{'rank_likelihood':>15}  {'rank_AIC':>8}  {'model':<{width}}{'-logL':>13}  "
-          f"{'ΔTS vs ref':>10}  {'k':>3}  {'Δk':>3}  {'ΔAIC':>8}  {'HESSE':<10}"
-          + ("  spatial fits" if spatial else ""))
-    for row in rows:
-        print(f"{row['rank_likelihood']:15}  {row['rank_AIC']:8}  {row['tag']:<{width}}{row[nll_key]:13.2f}  "
-              f"{row['delta_ts']:10.2f}  {row['k']:3}  {row['delta_k']:3}  {row['delta_aic']:8.2f}  "
-              f"{row['minuit_hesse']:<10}" + (f"  {row['spatial_fits']}" if spatial else ""))
+    from tabulate import tabulate
+
+    columns = {
+        "rank_likelihood": "rank_likelihood",
+        "rank_AIC": "rank_AIC",
+        "model": "tag",
+        "-logL": nll_key,
+        "ΔTS vs ref": "delta_ts",
+        "k": "k",
+        "Δk": "delta_k",
+        "ΔAIC": "delta_aic",
+        "HESSE": "minuit_hesse",
+    }
+    if spatial:
+        columns["spatial fits"] = "spatial_fits"
+    table = [[row[key] for key in columns.values()] for row in rows]
+    print(tabulate(table, headers=list(columns), tablefmt="plain", floatfmt=".2f",
+                   numalign="right", stralign="left", disable_numparse=[2, 8]))

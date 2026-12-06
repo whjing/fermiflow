@@ -1,8 +1,8 @@
 # Generic Fermitools project configuration.
 # Copy once per target. Replace every value marked CHANGE ME before running.
 
-analysis:
-  target: my_target            # CHANGE ME: short source/project name
+analysis:  # 目标与事件选择参数
+  target: myTarget            # CHANGE ME: short source/project name
   ra: 0.0                      # CHANGE ME: ROI centre, degrees (ICRS)
   dec: 0.0                     # CHANGE ME: ROI centre, degrees (ICRS)
   roi_radius: 15.0             # Event-selection radius, degrees
@@ -11,34 +11,34 @@ analysis:
   zmax: 90                     # Zenith-angle cut, degrees
   evclass: 128                 # P8R3 SOURCE
   evtype: 3                    # FRONT + BACK
-  irfs: P8R3_SOURCE_V3
+  irfs: P8R3_SOURCE_V3  # 仪器响应函数名称
   mapsize_deg: 10.0            # CMAP/CCUBE side length, degrees
   binsz: 0.1                   # Spatial pixel size, degrees
 
-paths:
+paths:  # 项目目录与公共数据目录
   # Shared files usable by all Fermi projects on this machine.
   archive_dir: ~/data/fermi     # CHANGE ME if backgrounds/catalogue live elsewhere
 
   # Project-specific directories. Paths are relative to the directory where
   # you run fermiflow, normally <project>/scripts/.
-  shared_dir: ../shared
-  rawdata_dir: ../rawdata
-  products_dir: ../products_{energy_label}
-  log_dir: ../logs
+  shared_dir: ../shared  # 跨能段共享文件目录
+  rawdata_dir: ../rawdata  # 光子和航天器数据目录
+  products_dir: ../products_{energy_range}  # 按分析能量上下限区分的输出目录
+  log_dir: ../logs  # 任务日志目录
 
-files:
+files:  # Fermitools 输入文件
   # Set to null to rebuild the livetime cube during `--mode prepare`.
-  ltcube: "{shared_dir}/{target}_ltcube.fits"
-  catalog: gll_psc_16yr_v38.xml
-  galactic: gll_iem_v07.fits
-  isotropic: iso_P8R3_SOURCE_V3_v1.txt
+  ltcube: "{shared_dir}/{target}_ltcube.fits"  # 活时立方体 FITS 路径
+  catalog: gll_psc_16yr_v38.xml  # 源表模型文件名
+  galactic: gll_iem_v07.fits  # 银河弥散背景模板
+  isotropic: iso_P8R3_SOURCE_V3_v1.txt  # 各向同性弥散背景谱
 
   # Required only for `fermiflow run --mode bin`.
-  # base_gti: "{products_dir}/{analysis_name}_gti.fits"
-  # sed_model: "{shared_dir}/models/my_target_sed_input.xml"
+  # base_gti: "{products_dir}/{analysis_name}_gti.fits"  # 分能段筛选使用的全能段 GTI
+  # sed_model: "{shared_dir}/models/myTarget_sed_input.xml"  # 分能段拟合使用的全能段模型 XML
 
 # Sources for which fermiflow prints TS, photon flux, energy flux, and
 # spectral parameters after each gtlike MINUIT fit.  Their exact names must
 # match the XML model.  Add nearby sources when making multi-source SED plots.
-summary:
-  sources: [my_target]
+pyLikelihood:  # 命令行拟合之后的 Python MINUIT 重拟合
+  sources: [myTarget]  # 源名须与输入 XML 完全一致

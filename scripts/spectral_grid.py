@@ -196,11 +196,12 @@ def compare(path, reference=None, csv_path=None):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--config", required=True, type=Path)
-    parser.add_argument("--compare-likelihood", action="store_true")
-    parser.add_argument("--reference")
-    parser.add_argument("--csv", type=Path)
+    parser = argparse.ArgumentParser(prog="fermiflow spectral-grid", description=__doc__)
+    parser.add_argument("--config", required=True, type=Path, help="Spectral-grid YAML defining sources and spectral models.")
+    parser.add_argument("--compare-likelihood", action="store_true",
+                        help="Rank completed fits and compare PL/LP pairs for each source.")
+    parser.add_argument("--reference", help="Reference model tag for ΔTS, Δk, and ΔAIC with --compare-likelihood.")
+    parser.add_argument("--csv", type=Path, help="Comparison CSV path (default: spectral_comparison.csv in the grid output directory).")
     args = parser.parse_args()
     path = args.config.expanduser().resolve()
     if args.compare_likelihood:

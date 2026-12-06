@@ -1,24 +1,24 @@
 # All YAML paths are relative to this file. CLI --input-model is relative to cwd.
-project_config: ../configs/fermitools_project.yaml # CHANGE ME: project YAML
+project_config: ../config/proj___ENERGY_LABEL__.yaml # CHANGE ME: project YAML
 # Default: XML/FITS beside --input-model; sbatch/ and logs/ below that directory.
 # Optional override for multiple inputs that share a parent directory:
-# output_dir: ../products___ENERGY_LABEL__/tsmap_grid_my_case
+# output_dir: ../products___ENERGY_LABEL__-500GeV/tsmap_grid_my_case  # 该批 TS 图的输出目录
 
-slurm:
+slurm:  # 批处理作业设置
   # sbatch_dir: ../custom_jobs   # Defaults to output directory/sbatch
   # log_dir: ../custom_logs      # Defaults to output directory/logs
-  # working_dir: ../scripts
+  # working_dir: ../scripts  # 批处理命令执行目录
   # conda_sh: /path/to/miniforge3/etc/profile.d/conda.sh # if conda is not on PATH
 # Each job uses one CPU and activates the fermi environment automatically.
 submit_delay_seconds: 300 # 5 minutes between sbatch submissions
 
-defaults:
+defaults:  # 各 TS 图任务的默认参数
   size: 2.0       # Square map side length in degrees
   binsz: 0.01     # Pixel size in degrees
 
-tasks:
+tasks:  # 每个条目生成一个 TS 图任务
   - remove_sources: [] # Complete model: tsmap-res.xml -> tsmap-res.fits
-    size: 3.0
+    size: 3.0  # 该任务的正方形视场边长（度）
   - remove_sources: [__TARGET__] # CHANGE ME: exact name in fitted XML
   - remove_sources: [nearby_source] # CHANGE ME: exact name in fitted XML
-  - remove_sources: [__TARGET__, nearby_source]
+  - remove_sources: [__TARGET__, nearby_source]  # 生成 TS 图前从 XML 移除的源

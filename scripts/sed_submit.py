@@ -67,8 +67,10 @@ def write_submit_script(sbatch_files, sbatch_dir):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--config", type=Path, required=True)
+    parser = argparse.ArgumentParser(prog="fermiflow sed-submit",
+                                     description="Write bin-fit Slurm jobs and their submit_sed_filter.sh submission script.")
+    parser.add_argument("--config", type=Path, required=True,
+                        help="SED filter YAML used to generate the filtered XML files, including its Slurm settings.")
     args = parser.parse_args()
     settings = load_config(args.config)
 

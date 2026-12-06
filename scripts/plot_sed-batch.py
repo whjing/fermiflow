@@ -22,7 +22,7 @@ import numpy as np
 # Settings
 # ============================================================================
 
-PRODUCTS_DIR = Path("../products_100MeV")
+PRODUCTS_DIR = Path("../products_100MeV-500GeV")
 RESULT_PATTERN = "bin_*/*_minuit_results.dat"
 
 SOURCES = ["g328", "pt", "extend"]
@@ -31,9 +31,9 @@ TS_THRESHOLD = 5.0
 MEV_TO_ERG = 1.602176634e-6
 
 # Full-band fitted XML models for overlaid spectral curves.
-PL_MODEL = Path("../products_100MeV/g328_model-1_g-pl_minuit.xml")
+PL_MODEL = Path("../products_100MeV-500GeV/g328_model-1_g-pl_minuit.xml")
 LOGPARABOLA_MODEL = Path(
-    "../products_100MeV/g328_model-1_g-logpl_minuit.xml"
+    "../products_100MeV-500GeV/g328_model-1_g-logpl_minuit.xml"
 )
 
 OUTPUT_PNG = PRODUCTS_DIR / "sed_6bin" / "g328_pt_extend_sed_from_dat.png"

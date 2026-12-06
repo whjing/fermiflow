@@ -8,6 +8,7 @@ dependencies:
   - fermitools>=2.2
   - healpy
   - gammapy
+  - tabulate>=0.9
   - pip
   - setuptools
   - git

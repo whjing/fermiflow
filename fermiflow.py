@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 from importlib import metadata, resources
 import subprocess
 import sys
@@ -33,6 +34,18 @@ INIT_TEMPLATES = {
     "spectral-grid": "spectral_grid.yaml",
     "model-policy": "model_policy.yaml",
     "sed-filter": "sed_filter.yaml",
+}
+
+WORKFLOWS = {
+    "run": ("run_fermitools.py", "Prepare data, fit models, fit SED bins, or make TS maps."),
+    "spatial": ("fit_spatial.py", "Fit source positions and extensions with Fermipy."),
+    "spatial-grid": ("spatial_grid.py", "Generate, plot, and compare spatial models."),
+    "tsmap-grid": ("tsmap_grid.py", "Generate TS-map models and Slurm job scripts."),
+    "spectral-grid": ("spectral_grid.py", "Generate and compare PL/LP spectral combinations."),
+    "download": ("download.sh", "Download URLs in parallel with wget."),
+    "model": ("edit_model.py", "Set free and fixed parameters in a model XML."),
+    "sed-filter": ("sed_filter.py", "Create SED-bin XML models using per-source TS."),
+    "sed-submit": ("sed_submit.py", "Generate Slurm scripts for filtered SED-bin refits."),
 }
 
 
@@ -74,7 +87,11 @@ def write_template(path: Path, template_name: str, replacements=None) -> None:
 
 
 def spatial_replacements(target: str, energy_label: str):
+    energy = re.fullmatch(r"(\d+(?:\.\d+)?)(MeV|GeV)", energy_label, re.IGNORECASE)
+    # A custom filename label carries no numerical selection information.
+    emin = float(energy[1]) * (1000 if energy[2].lower() == "gev" else 1) if energy else 1000
     return {
+        "emin_mev": emin,
         "target": target,
         "energy_label": energy_label,
         "analysis_name": f"{target}_{energy_label}",
@@ -85,26 +102,20 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         prog="fermiflow",
         description="Run scripts from the currently installed fermiflow checkout.",
+        epilog="Use fermiflow COMMAND -h for the options of a specific command.",
     )
     parser.add_argument("--version", action="version", version=version_text())
 
     subparsers = parser.add_subparsers(dest="command", required=True)
     init = subparsers.add_parser("init", help="Generate a YAML configuration template.")
-    init.add_argument("--mode", required=True, choices=INIT_TEMPLATES)
+    init.add_argument("--mode", required=True, choices=INIT_TEMPLATES, help="Type of YAML template to create.")
     init.add_argument("--config", type=Path, help="Output YAML path (defaults to the template filename).")
-    init.add_argument("--target", help="Target name for spatial templates (default: my_target).")
+    init.add_argument("--target", help="Target name for spatial templates (default: myTarget).")
     init.add_argument("--energy-label", help="Energy label for spatial templates (default: 2GeV).")
     # Workflow-specific options are deliberately not duplicated here.  They
     # are collected below and passed straight to their implementing script.
-    subparsers.add_parser("run", help="Run the Fermitools workflow.")
-    subparsers.add_parser("spatial", help="Run the Fermipy spatial workflow.")
-    subparsers.add_parser("spatial-grid", help="Generate or plot a grid of spatial hypotheses.")
-    subparsers.add_parser("tsmap-grid", help="Generate TS-map XMLs and Slurm submission scripts.")
-    subparsers.add_parser("spectral-grid", help="Generate and compare PL/LP spectral combinations.", add_help=False)
-    subparsers.add_parser("download", help="Download URLs in parallel with wget.")
-    subparsers.add_parser("model", help="Create an XML with a parameter-freeing policy.")
-    subparsers.add_parser("sed-filter", help="Make TS-filtered SED-bin XML models.")
-    subparsers.add_parser("sed-submit", help="Write Slurm jobs for filtered SED-bin models.")
+    for name, (_, description) in WORKFLOWS.items():
+        subparsers.add_parser(name, help=description, add_help=False)
 
     # Forward unknown options to the selected workflow.  This lets users write
     # ``fermiflow spatial --config ...`` as well as the older ``-- --config``
@@ -118,7 +129,7 @@ def main() -> None:
         replacements = None
         if args.mode in {"spatial", "spatial-grid", "tsmap-grid"}:
             replacements = spatial_replacements(
-                args.target or "my_target", args.energy_label or "2GeV"
+                args.target or "myTarget", args.energy_label or "2GeV"
             )
         elif args.target is not None or args.energy_label is not None:
             init.error("--target and --energy-label are only available for spatial and tsmap-grid templates")
@@ -127,17 +138,7 @@ def main() -> None:
         write_template(output.expanduser().resolve(), template, replacements)
         return
 
-    script_name = {
-        "run": "run_fermitools.py",
-        "spatial": "fit_spatial.py",
-        "spatial-grid": "spatial_grid.py",
-        "tsmap-grid": "tsmap_grid.py",
-        "spectral-grid": "spectral_grid.py",
-        "download": "download.sh",
-        "model": "edit_model.py",
-        "sed-filter": "sed_filter.py",
-        "sed-submit": "sed_submit.py",
-    }[args.command]
+    script_name, _ = WORKFLOWS[args.command]
     raise SystemExit(run_script(script_name, forwarded_args))
 
 

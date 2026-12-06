@@ -7,11 +7,23 @@
 
 set -euo pipefail
 
-if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
-    echo "Usage: bash scripts/download.sh URLS.txt [OUTPUT_DIR] [JOBS]"
-    echo "Download one wget URL per line with parallel workers."
-    exit 0
-fi
+for arg in "$@"; do
+    if [[ "$arg" == "-h" || "$arg" == "--help" ]]; then
+        cat <<'EOF'
+Usage: fermiflow download URL_FILE [OUTPUT_DIR] [JOBS]
+
+Download HTTP(S) URLs with wget and resume partial downloads.
+
+  URL_FILE     Text file containing URLs or wget command lines.
+  OUTPUT_DIR   Destination directory (default: rawdata).
+  JOBS         Maximum number of parallel downloads (default: 4).
+  -h, --help   Show this help and exit.
+
+Example: fermiflow download ../rawdata/urls.txt ../rawdata 6
+EOF
+        exit 0
+    fi
+done
 
 URL_FILE="${1:?Usage: download.sh URLS.txt [OUTPUT_DIR] [JOBS]}"
 OUTPUT_DIR="${2:-rawdata}"

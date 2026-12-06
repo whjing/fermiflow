@@ -1,4 +1,3 @@
-# %%
 #!/usr/bin/env python3
 """Plot the Kes 27 six-bin SED with full-band PL and LogParabola models."""
 
@@ -32,10 +31,10 @@ LOG_FILES = [
 # Full-band fitted models: edit these two paths if your filenames differ
 # ----------------------------------------------------------------------
 
-PL_MODEL = Path("../products_100MeV/kes27_point-pl-1_minuit.xml")
-LOGPARABOLA_MODEL = Path("../products_100MeV/kes27_point-logpl-1_minuit.xml")
+PL_MODEL = Path("../products_100MeV-500GeV/kes27_point-pl-1_minuit.xml")
+LOGPARABOLA_MODEL = Path("../products_100MeV-500GeV/kes27_point-logpl-1_minuit.xml")
 
-OUTPUT_DIR = Path("../products_100MeV/sed_6bin")
+OUTPUT_DIR = Path("../products_100MeV-500GeV/sed_6bin")
 
 OUTPUT_PNG = OUTPUT_DIR / "kes27_sed_6bin_pl_logparabola.png"
 
@@ -154,7 +153,11 @@ def parse_sed_log(log_file):
     """Read Kes 27 TS, energy flux, errors, and photon-flux UL from one log."""
     text = log_file.read_text(encoding="utf-8", errors="replace")
 
-    ts_match = re.search(rf"TS\({TARGET}\):\s*([-+0-9.eE]+)", text)
+    # Each Python fit prints one contiguous block per source, starting at TS.
+    blocks = re.split(r"(?m)^(?:[^\n]*?\|[ \t]*)?TS\(([^)\n]+)\):[ \t]*", text)
+    text = next((block for name, block in reversed(list(zip(blocks[1::2], blocks[2::2])))
+                 if name == TARGET), "")
+    ts_match = re.match(r"([-+0-9.eE]+)", text)
 
     energy_flux_match = re.search(
         r"Energy flux\s*\(([-+0-9.eE]+)-([-+0-9.eE]+)\s*MeV\):\s*"
@@ -207,8 +210,12 @@ def main():
 
         values = parse_sed_log(log_file)
 
+        print(f"Bin {bin_number} | {TARGET} | {log_file} | "
+              f"{values['emin_mev']:g}–{values['emax_mev']:g} MeV | TS={values['ts']:g} | "
+              f"energy flux={values['energy_flux']:.4e} ± {values['energy_flux_err']:.4e} erg cm^-2 s^-1 | "
+              f"95% photon-flux UL={values['photon_flux_ul']:.4e} ph cm^-2 s^-1")
         if not np.isfinite(values["emin_mev"]):
-            print(f"Skip bin {bin_number}: no Kes 27 summary found in {log_file}")
+            print(f"Skip bin {bin_number}: no {TARGET} energy range found in {log_file}")
             continue
 
         emin = values["emin_mev"]
@@ -401,5 +408,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
-# %%

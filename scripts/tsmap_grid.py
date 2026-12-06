@@ -107,9 +107,9 @@ def generate_grid(config_path, input_model):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--config", required=True, type=Path)
-    parser.add_argument("--input-model", required=True, type=Path)
+    parser = argparse.ArgumentParser(prog="fermiflow tsmap-grid", description=__doc__)
+    parser.add_argument("--config", required=True, type=Path, help="TS-map grid YAML with source-removal tasks and map settings.")
+    parser.add_argument("--input-model", required=True, type=Path, help="Fitted source-model XML to use as the template for all tasks.")
     args = parser.parse_args()
     generate_grid(args.config, args.input_model)
 

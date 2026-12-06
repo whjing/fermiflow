@@ -160,8 +160,9 @@ def load_config(config_file):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--config", type=Path, required=True)
+    parser = argparse.ArgumentParser(prog="fermiflow sed-filter", description=__doc__.splitlines()[0])
+    parser.add_argument("--config", type=Path, required=True,
+                        help="SED filter YAML with the TS threshold and each bin's input XML and gtlike results file.")
     args = parser.parse_args()
     settings = load_config(args.config)
 

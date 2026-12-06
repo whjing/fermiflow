@@ -55,7 +55,7 @@
 
 - 直接比较使用相同数据、能段、IRF、背景源集合及明确的自由参数策略；跨能段的绝对likelihood不可用于模型优劣比较。
 - 空间比较读取完成日志和可读最终MINUIT XML，缺失产物不能仅以results.dat存在认定完成。manifest中的路径和tag须与该轮实际产物匹配。
-- 当前spatial-grid取其固定日志中最后记录的likelihood；spectral-grid取MINUIT完成标记之前的likelihood，以区分后续summary输出。源块ts_minuit、ts_summary、ts_drmnfb与模型之间delta_ts含义不同。
+- spatial-grid 和 spectral-grid 均读取命令行 MINUIT 完成标记之前的 likelihood，以区分后续 pyLikelihood 重拟合输出。源块ts_minuit、ts_summary、ts_drmnfb与模型之间delta_ts含义不同。
 - 空间CSV每源一行，模型likelihood重复；汇总时按tag去重，不能把逐源行作为独立模型重复计数。
 - `k` 只统计最终MINUIT XML的free=1参数，此前空间阶段拟合而后固定的坐标/尺度不计入。若解释整个空间模型选择的AIC，需统一考虑此前估计的参数；程序输出是按当前计数的比较。
 - 令N=−lnL，ΔTS=2(N_ref−N_model)，ΔAIC=2Δk−ΔTS。ΔTS正值表示相对参考改善；ΔAIC越小越好。终端按likelihood排序，不是按AIC排序。更换reference改变零点，不改变相对差异。

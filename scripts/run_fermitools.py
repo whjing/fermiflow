@@ -34,7 +34,7 @@ def load_project(config_file, emin_override=None, emax_override=None):
     analysis = config["analysis"]
     paths = config["paths"]
     files = config["files"]
-    summary = config.get("summary", {})
+    summary = config.get("pyLikelihood", config.get("summary", {}))
     target = analysis["target"]
     emin = float(emin_override if emin_override is not None else analysis["emin"])
     emax = float(emax_override if emax_override is not None else analysis["emax"])
@@ -50,6 +50,7 @@ def load_project(config_file, emin_override=None, emax_override=None):
         "emin": emin,
         "emax": emax,
         "energy_label": energy_label(emin),
+        "energy_range": f"{energy_label(emin)}-{energy_label(emax)}",
     }
     context["analysis_name"] = f"{target}_{context['energy_label']}"
     products_dir = render_path(paths["products_dir"], context)
@@ -338,17 +339,19 @@ def run_tsmap(project, input_model, size, binsz, model_policy=None):
 
 
 def parse_args():
-    parser = argparse.ArgumentParser(description="Fermitools workflow.")
+    parser = argparse.ArgumentParser(prog="fermiflow run", description="Run a Fermitools analysis using a project YAML.")
     parser.add_argument("--config", type=Path, required=True, help="Project YAML file.")
     parser.add_argument(
-        "--mode", required=True, choices=("prepare", "like", "bin", "bin-fit", "tsmap")
+        "--mode", required=True, choices=("prepare", "like", "bin", "bin-fit", "tsmap"),
+        help="Prepare data products, fit a full-band model (like), prepare and fit an SED bin "
+             "(bin), refit an existing bin (bin-fit), or compute a TS map (tsmap).",
     )
     parser.add_argument(
         "--input-model",
         type=Path,
         help="Input model for like/tsmap, or an updated model to refit an existing bin.",
     )
-    parser.add_argument("--nbins", type=int, help="Required for bin mode.")
+    parser.add_argument("--nbins", type=int, help="Total number of logarithmic energy bins (required for bin and bin-fit).")
     parser.add_argument(
         "--ibin",
         type=int,
@@ -400,7 +403,7 @@ def main(args):
     logger.info("Mode: %s", args.mode)
     logger.info("Energy range: %g--%g MeV", project["emin"], project["emax"])
     logger.info(
-        "Fit-summary sources: %s", ", ".join(project["summary_sources"]) or "none"
+        "pyLikelihood refit sources: %s", ", ".join(project["summary_sources"]) or "none"
     )
     if args.input_model is not None:
         logger.info("Input model: %s", args.input_model.expanduser().resolve())

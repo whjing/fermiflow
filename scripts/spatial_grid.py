@@ -39,8 +39,8 @@ DISK_R68_PER_RADIUS = math.sqrt(0.68)
 
 
 def parse_args():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--config", required=True, type=Path)
+    parser = argparse.ArgumentParser(prog="fermiflow spatial-grid", description=__doc__)
+    parser.add_argument("--config", required=True, type=Path, help="Spatial-grid YAML defining the source combinations.")
     action = parser.add_mutually_exclusive_group()
     action.add_argument(
         "--plot",
@@ -57,7 +57,7 @@ def parse_args():
         action="store_true",
         help="Rank completed gtlike jobs using manifest-recorded stable logs.",
     )
-    parser.add_argument("--reference", help="Reference model tag for Δk and ΔAIC.")
+    parser.add_argument("--reference", help="Reference model tag for ΔTS, Δk, and ΔAIC with --compare-likelihood.")
     parser.add_argument("--latex", type=Path, help="Export AASTeX table rows to a .tex file.")
     parser.add_argument("--csv", type=Path, help="Export per-component spatial results and fit notes to CSV.")
     args = parser.parse_args()

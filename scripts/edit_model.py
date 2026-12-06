@@ -292,10 +292,10 @@ def direct_policy(args):
 
 
 def parse_args():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--input-model", type=Path, required=True)
-    parser.add_argument("--policy", type=Path, help="Standalone YAML policy file.")
-    parser.add_argument("--output-model", type=Path)
+    parser = argparse.ArgumentParser(prog="fermiflow model", description=__doc__.splitlines()[0])
+    parser.add_argument("--input-model", type=Path, required=True, help="Source-model XML to edit.")
+    parser.add_argument("--policy", type=Path, help="Use policies from this YAML in place of the command-line policy settings.")
+    parser.add_argument("--output-model", type=Path, help="Output XML path (default: <input_stem>_edited.xml beside the input).")
     parser.add_argument("--center-ra", type=float, help="Optional non-ROI radial center RA in degrees.")
     parser.add_argument("--center-dec", type=float, help="Optional non-ROI radial center Dec in degrees.")
     parser.add_argument(
@@ -303,13 +303,19 @@ def parse_args():
         help="Free normalization and spectral-shape parameters inside this radius (deg).",
     )
     parser.add_argument("--free-norm-until", type=float, help="Free only normalization from the inner radius to this radius (deg).")
-    parser.add_argument("--outside-policy", choices=("spectral", "norm", "fixed"), default="fixed")
-    parser.add_argument("--default-policy", choices=("spectral", "norm", "fixed"), default="fixed")
-    parser.add_argument("--source-policy", action="append", default=[], metavar="NAME=POLICY")
-    parser.add_argument("--background-norm", action="append", default=[], metavar="NAME")
+    parser.add_argument("--outside-policy", choices=("spectral", "norm", "fixed"), default="fixed",
+                        help="Policy beyond the outer radial zone (default: fixed).")
+    parser.add_argument("--default-policy", choices=("spectral", "norm", "fixed"), default="fixed",
+                        help="Fallback policy for sources with no matching rule (default: fixed).")
+    parser.add_argument("--source-policy", action="append", default=[], metavar="NAME=POLICY",
+                        help="Set an exact source name to spectral, norm, or fixed. Repeat for additional sources.")
+    parser.add_argument("--background-norm", action="append", default=[], metavar="NAME",
+                        help="Free only the named background's normalization. Repeat for additional backgrounds.")
     parser.add_argument("--ts-results", type=Path, help="gtlike *_results.dat file containing per-source TS values.")
-    parser.add_argument("--ts-threshold", type=float, default=1.0)
-    parser.add_argument("--ts-policy", choices=("spectral", "norm", "fixed"), default="fixed")
+    parser.add_argument("--ts-threshold", type=float, default=1.0,
+                        help="Apply --ts-policy to sources with TS below this value in --ts-results (default: 1).")
+    parser.add_argument("--ts-policy", choices=("spectral", "norm", "fixed"), default="fixed",
+                        help="Policy for sources below --ts-threshold (default: fixed).")
     return parser.parse_args()
 
 

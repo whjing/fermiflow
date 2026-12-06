@@ -206,8 +206,8 @@ def write_final_products(
 
 
 def parse_args():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--config", required=True, type=Path)
+    parser = argparse.ArgumentParser(prog="fermiflow spatial", description=__doc__)
+    parser.add_argument("--config", required=True, type=Path, help="Spatial-fit YAML with the ROI and sources to fit.")
     parser.add_argument(
         "--model-policy", type=Path,
         help="Optional standalone YAML policy used to create edited catalog XML files.",

@@ -1,0 +1,23 @@
+修改建议
+对于readme文件
+- ，把拟合的summary，并且用summary命名不太合适，换一个说明是python的那个模块拟合的结果，对应的xml后缀也要修改。
+- 对于文件夹架构的时候，同一为products_emin-emax，比如products_100MeV-500GeV
+- 增加一个正式开始一个fermi项目前的checking list，比如是否收集这个区域的射电文件/contour等，需要确认有了这些文件才能开始fermi数据处理的东西。
+
+- 添加，在gtlike拟合之后，要检查河内背景的归一化是否在1附近，拟合中有无矩阵失败的情况【替换具体报错】是否有的值的误差拟合的特别小。
+
+- 初始化config文件的位置，在每个选项后面写注释，说明这个选项是什么意思。
+
+对于sed.md
+在开头添加，单个指定spectral的运行方法。
+
+绘图辅助脚本
+
+- scripts/plot_sed.py，要求要把从日志里提取到的信息打印到终端上。
+- 最后一行的格式有问题
+
+所有的my_target, target等信息，都替换成myTarget
+
+config文件中的其他config文件名，同样要包含../config。
+
+把edit_model.py这个代码怎么用也写到readme中。
