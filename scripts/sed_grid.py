@@ -36,8 +36,15 @@ def main():
             for key in ("input_model", "results_file"):
                 if not job[key].is_file():
                     parser.error(f"bin {job['ibin']}: missing {key}: {job[key]}")
+        backgrounds = grid.get("background_norms")
+        if backgrounds is None:
+            backgrounds = [Path(document["files"][key]).stem for key in ("galactic", "isotropic")]
+        if not isinstance(backgrounds, list):
+            parser.error("sed_grid.background_norms must be a list of XML source names")
+        always_free = settings["keep_normalization_sources"].union(backgrounds)
         for job in settings["jobs"]:
-            result = filter_one_job(job, settings["threshold"], settings["keep_normalization_sources"])
+            result = filter_one_job(job, settings["threshold"], settings["keep_normalization_sources"],
+                                    refit_norms=always_free)
             jobs[job["ibin"]] = result["output_model"]
             print(f"Bin {job['ibin']}: {job['input_model']} + {job['results_file']} -> "
                   f"{result['output_model']} (free: {result['original_free']} -> {result['final_free']})")

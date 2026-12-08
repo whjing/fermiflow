@@ -9,6 +9,7 @@ XML model from another bin.
 from __future__ import annotations
 
 import argparse
+import math
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -60,7 +61,7 @@ def output_model_path(input_model, threshold):
     return input_model.with_name(input_model.stem + suffix)
 
 
-def filter_one_job(job, threshold, keep_normalization_sources):
+def filter_one_job(job, threshold, keep_normalization_sources, *, refit_norms=None):
     """Make one filtered XML from one explicitly supplied XML/results pair."""
     input_model = job["input_model"]
     results_file = job["results_file"]
@@ -84,6 +85,21 @@ def filter_one_job(job, threshold, keep_normalization_sources):
     for source in root.findall("source"):
         name = source.get("name", "")
         ts = ts_values.get(name)
+        if refit_norms is not None:
+            selected = name in refit_norms or (ts is not None and math.isfinite(ts) and ts > threshold)
+            spectrum = source.find("spectrum")
+            norm = None
+            if selected and spectrum is not None:
+                norm = next((p for p in spectrum.findall("parameter")
+                             if p.get("name") == spectrum.get("normPar")), None)
+                if norm is None:
+                    norm = next((p for p in spectrum.findall("parameter")
+                                 if p.get("name", "").lower() in NORMALIZATION_NAMES), None)
+            if selected and norm is None:
+                raise ValueError(f"Cannot identify spectral normalization for {name}")
+            for parameter in source.iter("parameter"):
+                parameter.set("free", "1" if parameter is norm else "0")
+            continue
         if ts is None or ts >= threshold:
             untouched_sources.append((name, ts))
             continue
