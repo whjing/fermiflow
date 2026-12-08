@@ -17,7 +17,8 @@ def main():
     parser.add_argument("--refit", action="store_true", help="Generate bin-fit jobs using filter_config or explicit refits")
     args = parser.parse_args()
     config = args.config.resolve()
-    grid = yaml.safe_load(config.read_text()).get("sed_grid", {})
+    document = yaml.safe_load(config.read_text())
+    grid = document.get("sed_grid", {})
     n = grid.get("nbins")
     if type(n) is not int or n < 1:
         parser.error("sed_grid.nbins must be a positive integer")
@@ -25,10 +26,10 @@ def main():
     if not isinstance(nodes, list) or any(not re.fullmatch(r"[\w.-]+", str(node)) for node in nodes):
         parser.error("nodes must be a list of node names")
     jobs = {}
-    if args.refit and grid.get("filter_config"):
+    if args.refit and ("sed_filter" in document or grid.get("filter_config")):
         if grid.get("refits"):
             parser.error("choose filter_config or refits")
-        settings = load_config(config.parent / grid["filter_config"])
+        settings = load_config(config if "sed_filter" in document else config.parent / grid["filter_config"])
         if settings["project_config"] != config or settings["nbins"] != n:
             parser.error("filter_config must reference this project and use the same nbins")
         for job in settings["jobs"]:

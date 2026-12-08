@@ -111,7 +111,10 @@ def load_config(config_file):
     config_file = Path(config_file).expanduser().resolve()
     with config_file.open(encoding="utf-8") as handle:
         config = yaml.safe_load(handle) or {}
-    config = config.get("sed_filter", config)
+    if "sed_filter" in config and "analysis" in config:
+        config = dict(config["sed_filter"], project_config=str(config_file))
+    else:
+        config = config.get("sed_filter", config)
     base_dir = config_file.parent
 
     required = ("project_config", "nbins", "jobs")
