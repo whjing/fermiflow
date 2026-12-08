@@ -45,6 +45,7 @@ WORKFLOWS = {
     "download": ("download.sh", "Download URLs in parallel with wget."),
     "model": ("edit_model.py", "Set free and fixed parameters in a model XML."),
     "sed-filter": ("sed_filter.py", "Create SED-bin XML models using per-source TS."),
+    "sed-grid": ("sed_grid.py", "Generate initial or refit SED-bin Slurm jobs."),
     "sed-submit": ("sed_submit.py", "Generate Slurm scripts for filtered SED-bin refits."),
 }
 

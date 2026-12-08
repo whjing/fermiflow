@@ -49,9 +49,9 @@ exec fermiflow run --config {shlex.quote(str(settings['project_config']))} \\
     return sbatch_file
 
 
-def write_submit_script(sbatch_files, sbatch_dir):
+def write_submit_script(sbatch_files, sbatch_dir, filename="submit_sed_filter.sh"):
     """Write a master submission script with a fixed gap between jobs."""
-    submit_script = sbatch_dir / "submit_sed_filter.sh"
+    submit_script = sbatch_dir / filename
     commands = f"\nsleep {SUBMIT_DELAY_SECONDS}\n".join(
         f"sbatch {shlex.quote(str(sbatch_file))}" for sbatch_file in sbatch_files
     )
