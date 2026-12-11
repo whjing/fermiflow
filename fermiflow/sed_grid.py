@@ -6,9 +6,9 @@ import shlex
 
 import yaml
 
-from run_fermitools import load_project
-from sed_filter import filter_one_job, load_config
-from sed_submit import write_submit_script
+from .run_fermitools import load_project
+from .sed_filter import filter_one_job, load_config
+from .sed_submit import write_submit_script
 
 
 def main():

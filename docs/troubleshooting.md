@@ -1,7 +1,7 @@
 # 检查与排错
 
 - `fermiflow: command not found`：确认已激活安装所用的 Conda 环境，再检查 `python -m pip show fermiflow`。
-- `Bundled template not found`：先确认当前已激活用于分析的 Conda 环境，再按[安装与更新](installation.md)重装。模板由仓库根目录的 `templates/` 提供。
+- `Bundled template not found`：先确认当前已激活用于分析的 Conda 环境，再按[安装与更新](installation.md)重装。模板由仓库根目录的 `configs/` 提供。
 - `bin-fit` 缺少 CCUBE 或曝光图：先对同一能段运行 `bin`，核对 `--nbins` 和 `--ibin`。
 - likelihood 表缺少某些组合：查 `spatial_grid_manifest.csv`，确认空间拟合已完成，并检查manifest 指向的 `<tag>_like.log` 是否包含 MINUIT 完成标记。
 

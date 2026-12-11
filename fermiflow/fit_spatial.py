@@ -13,8 +13,8 @@ from math import isfinite
 from pathlib import Path
 
 import yaml
-from edit_model import apply_model_policy, default_output_path, load_model_policy
-from utils import configure_logger, require_file, render_path, run_with_error_logging
+from .edit_model import apply_model_policy, default_output_path, load_model_policy
+from .utils import configure_logger, require_file, render_path, run_with_error_logging
 
 
 logger = logging.getLogger("spatial_fit")

@@ -22,16 +22,14 @@ dependencies = [
 ]
 
 [project.scripts]
-fermiflow = "fermiflow:main"
+fermiflow = "fermiflow.cli:main"
 
 [tool.setuptools]
-py-modules = ["fermiflow"]
-packages = ["fermiflow_core", "fermiflow_core.templates"]
+packages = ["fermiflow", "fermiflow.configs"]
 
 [tool.setuptools.package-dir]
-fermiflow_core = "src"
-"fermiflow_core.templates" = "templates"
+"fermiflow.configs" = "configs"
 
 [tool.setuptools.package-data]
-fermiflow_core = ["*.sh"]
-"fermiflow_core.templates" = ["*.yaml"]
+fermiflow = ["*.sh"]
+"fermiflow.configs" = ["*.yaml"]

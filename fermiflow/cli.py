@@ -1,11 +1,11 @@
-"""Small command-line entry point for a checked-out fermiflow repository."""
+"""Command-line entry point for fermiflow."""
 
 from __future__ import annotations
 
 import argparse
 import json
 import re
-from importlib import metadata, resources
+from importlib import metadata
 import subprocess
 import sys
 from pathlib import Path
@@ -20,7 +20,7 @@ def version_text() -> str:
     origin = json.loads(package.read_text("direct_url.json") or "{}")
     commit = origin.get("vcs_info", {}).get("commit_id")
     if not commit:
-        commit_file = package.locate_file("fermiflow_core/_git_commit.txt")
+        commit_file = package.locate_file("fermiflow/_git_commit.txt")
         if commit_file.is_file():
             commit = commit_file.read_text(encoding="utf-8").strip()
     return f"fermiflow {package.version} (git: {commit or 'unknown'})"
@@ -50,16 +50,11 @@ WORKFLOWS = {
 }
 
 
-def script_directory() -> Path:
-    """Return the installed directory containing bundled workflow scripts."""
-    checkout = Path(__file__).resolve().parent / "src"
-    if (checkout / "run_fermitools.py").is_file():
-        return checkout
-    return Path(str(resources.files("fermiflow_core")))
+PACKAGE_DIR = Path(__file__).resolve().parent
 
 
 def run_script(script_name: str, script_args: list[str]) -> int:
-    script = script_directory() / script_name
+    script = PACKAGE_DIR / script_name
     if not script.is_file():
         raise SystemExit(
             f"Cannot find {script}. Reinstall or repair this checkout."
@@ -68,7 +63,7 @@ def run_script(script_name: str, script_args: list[str]) -> int:
     if script_args[:1] == ["--"]:
         script_args = script_args[1:]
 
-    command = ["bash", str(script)] if script.suffix == ".sh" else [sys.executable, str(script)]
+    command = ["bash", str(script)] if script.suffix == ".sh" else [sys.executable, "-m", f"fermiflow.{script.stem}"]
     return subprocess.run([*command, *script_args], check=False).returncode
 
 
@@ -77,9 +72,9 @@ def write_template(path: Path, template_name: str, replacements=None) -> None:
     if path.exists():
         raise SystemExit(f"Refusing to overwrite existing file: {path}")
 
-    template = script_directory() / "templates" / template_name
+    template = PACKAGE_DIR / "configs" / template_name
     if not template.is_file():
-        template = Path(__file__).resolve().parent / "templates" / template_name
+        template = PACKAGE_DIR.parent / "configs" / template_name
     if not template.is_file():
         raise SystemExit(f"Bundled template not found: {template_name}")
     text = template.read_text(encoding="utf-8")

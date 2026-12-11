@@ -7,7 +7,7 @@ import shlex
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from spatial_grid import (
+from .spatial_grid import (
     conda_activation_lines, file_label, load_grid_config, resolve_path,
     resolve_slurm_config,
 )

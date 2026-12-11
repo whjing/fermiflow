@@ -13,8 +13,8 @@ from pathlib import Path
 import numpy as np
 import yaml
 
-from edit_model import apply_model_policy, default_output_path, load_model_policy
-from utils import configure_logger, require_file, render_path, run_with_error_logging
+from .edit_model import apply_model_policy, default_output_path, load_model_policy
+from .utils import configure_logger, require_file, render_path, run_with_error_logging
 
 
 logger = logging.getLogger("FermiAnalysis")
@@ -151,7 +151,7 @@ def make_target(
     input_model=None,
     require_ltcube=False,
 ):
-    from fermi_target import FermiTarget
+    from .fermi_target import FermiTarget
 
     path_ltcube = project["ltcube"]
     if path_ltcube is not None and require_ltcube:

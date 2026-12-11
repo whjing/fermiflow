@@ -16,10 +16,7 @@ from pathlib import Path
 import yaml
 
 
-if __package__:
-    from .edit_model import NORMALIZATION_NAMES, count_free_parameters, read_ts_values
-else:
-    from edit_model import NORMALIZATION_NAMES, count_free_parameters, read_ts_values
+from .edit_model import NORMALIZATION_NAMES, count_free_parameters, read_ts_values
 
 
 def resolve_path(value, base_dir):

@@ -1,6 +1,6 @@
 # 独立修改模型的自由参数
 
-`src/edit_model.py` 不依赖 Fermitools 或 Fermipy；它只读取一个 XML、按策略写出一个新的 XML。原输入模型保持不变。它支持三种策略：
+`fermiflow/edit_model.py` 不依赖 Fermitools 或 Fermipy；它只读取一个 XML、按策略写出一个新的 XML。原输入模型保持不变。它支持三种策略：
 
 - `spectral`：放开归一化和谱形参数，如 `Prefactor`/`norm`、`Index`、`alpha`、`beta`；`Eb`、`Scale` 和全部空间参数固定；
 - `norm`：只放开谱归一化参数，其余谱参数与空间参数固定；

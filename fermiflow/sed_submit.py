@@ -8,7 +8,7 @@ import shlex
 import stat
 from pathlib import Path
 
-from sed_filter import load_config, output_model_path
+from .sed_filter import load_config, output_model_path
 
 
 SUBMIT_DELAY_SECONDS = 3

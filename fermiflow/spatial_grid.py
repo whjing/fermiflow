@@ -20,8 +20,8 @@ from pathlib import Path
 
 import yaml
 
-from grid_results import print_model_ranks, rank_models, read_minuit_checkpoint
-from edit_model import (
+from .grid_results import print_model_ranks, rank_models, read_minuit_checkpoint
+from .edit_model import (
     apply_model_policy,
     apply_model_policy_to_sources,
     count_free_parameters,
@@ -1199,7 +1199,7 @@ def plot_grid(config_path):
         raise FileNotFoundError(f"Grid manifest not found: {manifest}")
     rows = read_manifest(manifest)
     if plot_config.get("position_comparison", True):
-        from spatial_diagnostics import plot_positions
+        from .spatial_diagnostics import plot_positions
         plot_positions(
             rows, [source["name"] for source in grid.get("sources", [])],
             resolve_path(plot_config.get("position_output", output_root / "spatial_positions.png"), base_dir),

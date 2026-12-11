@@ -22,7 +22,7 @@ class BuildPy(build_py):
             except (OSError, subprocess.CalledProcessError):
                 pass
 
-        stamp = Path(self.build_lib) / "fermiflow_core" / "_git_commit.txt"
+        stamp = Path(self.build_lib) / "fermiflow" / "_git_commit.txt"
         stamp.write_text(commit + "\n", encoding="utf-8")
 
 

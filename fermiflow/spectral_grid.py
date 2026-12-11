@@ -7,8 +7,8 @@ import math
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from grid_results import print_model_ranks, rank_models, read_minuit_checkpoint
-from spatial_grid import (load_grid_config, resolve_path, file_label,
+from .grid_results import print_model_ranks, rank_models, read_minuit_checkpoint
+from .spatial_grid import (load_grid_config, resolve_path, file_label,
                           resolve_slurm_config, write_gtlike_sbatch,
                           write_submit_script, load_model_policy,
                           apply_model_policy_to_sources)
