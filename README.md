@@ -1,6 +1,6 @@
 # fermiflow
 
-Fermi-LAT 分析工具：从数据下载、初始 gtlike 拟合、TS map、空间模型组合，到全能段谱型比较和分能段 SED。命令入口为 `fermiflow`，配置模板在 [`templates/`](templates/)，实现代码在 [`scripts/`](scripts/)。
+Fermi-LAT 分析工具：从数据下载、初始 gtlike 拟合、TS map、空间模型组合，到全能段谱型比较和分能段 SED。命令入口为 `fermiflow`，配置模板在 [`templates/`](templates/)，命令及其内部依赖在 [`src/`](src/)，[`scripts/`](scripts/) 中的独立工具仅随源码提供，不随 pip 安装。
 
 ## 安装与更新
 
@@ -71,10 +71,10 @@ fermiflow run --config ../config/proj_1GeV.yaml --mode like --input-model ../pro
 
 `model` 打印修改前后自由参数总数；`like` 生成 source maps，依次运行 DRMNFB 与 MINUIT，输出 `init_minuit.xml` 和 `init_minuit_results.dat`。more/less 通过不同参数策略构建初始输入，复用对应能段的项目配置。[模型策略详情](docs/model-policy.md)
 
-命令 `fermiflow model` 调用 [edit_model.py](scripts/edit_model.py)。从源码目录也可直接运行以下命令。输出 XML 可作为后续 gtlike 的输入。
+命令 `fermiflow model` 调用 [edit_model.py](src/edit_model.py)。从源码目录也可直接运行以下命令。输出 XML 可作为后续 gtlike 的输入。
 
 ```bash
-python scripts/edit_model.py --input-model /path/to/myTarget_input.xml --policy /path/to/config/model_policy.yaml --output-model /path/to/myTarget_edited.xml
+python src/edit_model.py --input-model /path/to/myTarget_input.xml --policy /path/to/config/model_policy.yaml --output-model /path/to/myTarget_edited.xml
 ```
 
 ### gtlike 完成后的检查
@@ -141,7 +141,7 @@ gtlike 完成后：
 
 ```bash
 fermiflow spatial-grid --config ../config/grid_1GeV.yaml --compare-likelihood --reference myTarget-P --csv ../products_1GeV-500GeV/spatial_grid/results.csv
-python -m scripts.csv_to_tex ../products_1GeV-500GeV/spatial_grid/results.csv ../products_1GeV-500GeV/spatial_grid/results.tex
+python /path/to/fermiflow/scripts/csv_to_tex.py ../products_1GeV-500GeV/spatial_grid/results.csv ../products_1GeV-500GeV/spatial_grid/results.tex
 ```
 
 `--reference` 填本轮 manifest 中的完整组合 tag。终端显示 likelihood、k、ΔTS、Δk 和 ΔAIC；CSV 还包含每个受检源的坐标、误差、r68、各阶段 TS 与备注。TeX 转换输出 AASTeX 表格数据行。

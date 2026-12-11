@@ -20,7 +20,7 @@ def version_text() -> str:
     origin = json.loads(package.read_text("direct_url.json") or "{}")
     commit = origin.get("vcs_info", {}).get("commit_id")
     if not commit:
-        commit_file = package.locate_file("scripts/_git_commit.txt")
+        commit_file = package.locate_file("fermiflow_core/_git_commit.txt")
         if commit_file.is_file():
             commit = commit_file.read_text(encoding="utf-8").strip()
     return f"fermiflow {package.version} (git: {commit or 'unknown'})"
@@ -52,7 +52,10 @@ WORKFLOWS = {
 
 def script_directory() -> Path:
     """Return the installed directory containing bundled workflow scripts."""
-    return Path(str(resources.files("scripts")))
+    checkout = Path(__file__).resolve().parent / "src"
+    if (checkout / "run_fermitools.py").is_file():
+        return checkout
+    return Path(str(resources.files("fermiflow_core")))
 
 
 def run_script(script_name: str, script_args: list[str]) -> int:

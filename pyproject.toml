@@ -26,11 +26,12 @@ fermiflow = "fermiflow:main"
 
 [tool.setuptools]
 py-modules = ["fermiflow"]
-packages = ["scripts", "scripts.templates"]
+packages = ["fermiflow_core", "fermiflow_core.templates"]
 
 [tool.setuptools.package-dir]
-"scripts.templates" = "templates"
+fermiflow_core = "src"
+"fermiflow_core.templates" = "templates"
 
 [tool.setuptools.package-data]
-scripts = ["*.sh"]
-"scripts.templates" = ["*.yaml"]
+fermiflow_core = ["*.sh"]
+"fermiflow_core.templates" = ["*.yaml"]

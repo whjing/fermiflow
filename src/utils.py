@@ -1,4 +1,4 @@
-"""Small reusable helpers for the Kes 27 analysis scripts."""
+"""Small reusable helpers for fermiflow workflows."""
 
 import faulthandler
 import logging

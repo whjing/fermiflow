@@ -17,7 +17,7 @@ import yaml
 
 
 if __package__:
-    from .model_editor import NORMALIZATION_NAMES, count_free_parameters, read_ts_values
+    from .edit_model import NORMALIZATION_NAMES, count_free_parameters, read_ts_values
 else:
     from edit_model import NORMALIZATION_NAMES, count_free_parameters, read_ts_values
 

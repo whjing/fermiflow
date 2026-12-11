@@ -143,7 +143,7 @@ $$
 `ts_minuit`、`ts_summary`、`ts_drmnfb` 分别是各受检源在MINUIT源块、后续 pyLikelihood 重拟合、DRMNFB源块的最后有效TS；缺失留空。定位/延展失败或越界写入notes，误差读取匹配的Fermipy LOC_DATA/EXT_DATA FITS。
 
 ```bash
-python -m scripts.csv_to_tex ../products_1GeV-500GeV/spatial_grid/results.csv ../products_1GeV-500GeV/spatial_grid/results.tex
+python /path/to/fermiflow/scripts/csv_to_tex.py ../products_1GeV-500GeV/spatial_grid/results.csv ../products_1GeV-500GeV/spatial_grid/results.tex
 ```
 
 转换生成九列AASTeX数据行，放入 `\startdata`、`\enddata` 之间，加载multirow；notes保存为TeX注释。旧 `--latex` 接口仍可直接输出数据行。
