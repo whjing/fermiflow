@@ -10,6 +10,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+# 优先读安装来源中的提交号，缺失时再查构建记录。
+# Prefer the installation commit, falling back to the build stamp.
 def version_text() -> str:
     """Report the installed package version and its source commit."""
     try:
@@ -18,7 +20,7 @@ def version_text() -> str:
         return "fermiflow (not installed)"
 
     origin = json.loads(package.read_text("direct_url.json") or "{}")
-    commit = origin.get("vcs_info", {}).get("commit_id")
+    commit = origin.get("vcs_info", {}).get("commit_id") #获取git提交号
     if not commit:
         commit_file = package.locate_file("fermiflow/_git_commit.txt")
         if commit_file.is_file():
@@ -26,6 +28,8 @@ def version_text() -> str:
     return f"fermiflow {package.version} (git: {commit or 'unknown'})"
 
 
+# 区分初始化模板和可执行命令，二者分别注册。
+# Register templates separately from executable workflows.
 INIT_TEMPLATES = {
     "project": "fermitools_project.yaml",
     "spatial": "spatial_fit.yaml",
@@ -33,7 +37,7 @@ INIT_TEMPLATES = {
     "tsmap-grid": "tsmap_grid.yaml",
     "spectral-grid": "spectral_grid.yaml",
     "model-policy": "model_policy.yaml",
-    "sed-filter": "sed_filter.yaml",
+    "sed-grid": "sed_grid.yaml",
 }
 
 WORKFLOWS = {
@@ -44,15 +48,15 @@ WORKFLOWS = {
     "spectral-grid": ("spectral_grid.py", "Generate and compare PL/LP spectral combinations."),
     "download": ("download.sh", "Download URLs in parallel with wget."),
     "model": ("edit_model.py", "Set free and fixed parameters in a model XML."),
-    "sed-filter": ("sed_filter.py", "Create SED-bin XML models using per-source TS."),
     "sed-grid": ("sed_grid.py", "Generate initial or refit SED-bin Slurm jobs."),
-    "sed-submit": ("sed_submit.py", "Generate Slurm scripts for filtered SED-bin refits."),
 }
 
 
 PACKAGE_DIR = Path(__file__).resolve().parent
 
 
+# Shell 脚本交给 Bash，Python 模块用当前解释器运行以支持相对导入。
+# Use Bash for shell scripts and Python's module mode for package imports.
 def run_script(script_name: str, script_args: list[str]) -> int:
     script = PACKAGE_DIR / script_name
     if not script.is_file():
@@ -67,6 +71,8 @@ def run_script(script_name: str, script_args: list[str]) -> int:
     return subprocess.run([*command, *script_args], check=False).returncode
 
 
+# 从安装包或源码目录复制模板，保留已有配置。
+# Copy a packaged or local template without overwriting user files.
 def write_template(path: Path, template_name: str, replacements=None) -> None:
     """Copy one bundled generic YAML template without overwriting a file."""
     if path.exists():
@@ -85,6 +91,8 @@ def write_template(path: Path, template_name: str, replacements=None) -> None:
     print(f"Created template: {path}")
 
 
+# 将能量标签换算成 MeV，供空间分析模板使用。
+# Convert the energy label to MeV for spatial templates.
 def spatial_replacements(target: str, energy_label: str):
     energy = re.fullmatch(r"(\d+(?:\.\d+)?)(MeV|GeV)", energy_label, re.IGNORECASE)
     # A custom filename label carries no numerical selection information.
@@ -97,6 +105,8 @@ def spatial_replacements(target: str, energy_label: str):
     }
 
 
+# 顶层只处理公共选项，其余参数交给子命令。
+# Parse common options here and forward workflow arguments.
 def main() -> None:
     parser = argparse.ArgumentParser(
         prog="fermiflow",
@@ -109,7 +119,7 @@ def main() -> None:
     init = subparsers.add_parser("init", help="Generate a YAML configuration template.")
     init.add_argument("--mode", required=True, choices=INIT_TEMPLATES, help="Type of YAML template to create.")
     init.add_argument("--config", type=Path, help="Output YAML path (defaults to the template filename).")
-    init.add_argument("--target", help="Target name for spatial templates (default: myTarget).")
+    init.add_argument("--target", help="Target name for spatial, tsmap-grid and sed-grid templates (default: myTarget).")
     init.add_argument("--energy-label", help="Energy label for spatial templates (default: 2GeV).")
     # Workflow-specific options are deliberately not duplicated here.  They
     # are collected below and passed straight to their implementing script.
@@ -120,6 +130,8 @@ def main() -> None:
     # ``fermiflow spatial --config ...`` as well as the older ``-- --config``
     # form, without teaching this lightweight wrapper every workflow option.
     args, forwarded_args = parser.parse_known_args()
+    # 初始化只写 YAML，不启动分析。
+    # Initialization writes YAML without starting an analysis.
     if args.command == "init":
         if forwarded_args:
             init.error("unrecognized arguments: " + " ".join(forwarded_args))
@@ -130,8 +142,12 @@ def main() -> None:
             replacements = spatial_replacements(
                 args.target or "myTarget", args.energy_label or "2GeV"
             )
+        elif args.mode == "sed-grid":
+            if args.energy_label is not None:
+                init.error("Set analysis.emin and analysis.emax in the SED YAML instead of --energy-label")
+            replacements = {"target": args.target or "myTarget"}
         elif args.target is not None or args.energy_label is not None:
-            init.error("--target and --energy-label are only available for spatial and tsmap-grid templates")
+            init.error("--target and --energy-label are not supported for this template")
 
         output = args.config or Path(template)
         write_template(output.expanduser().resolve(), template, replacements)

@@ -12,7 +12,7 @@
 
 ## 路径与输入
 
-- README命令从分析项目的scripts目录运行。CLI相对路径和Fermitools项目YAML中的路径相对工作目录；spatial、spatial-grid、tsmap-grid、spectral-grid及sed-filter配置中的文件路径相对各自YAML。其中引用的项目YAML仍遵循自己的工作目录规则。
+- README命令从分析项目的scripts目录运行。CLI相对路径和Fermitools项目YAML中的路径相对工作目录；spatial、spatial-grid、tsmap-grid、spectral-grid及 sed_grid.refits、sed_filter.jobs中的文件路径相对各自YAML。其中引用的项目YAML仍遵循自己的工作目录规则。
 - `--input-model` 每次接收一个明确的XML文件。`srcT-*/*xml` 会展开成多个输入，也可能混入中间模型，不能作为批量输入。
 - `model --input-model` 接收XML；参数策略文件为YAML。将空间配置YAML当成XML会触发解析错误。
 - 源名使用XML中的准确名称。路径tag会清理不适合文件名的字符；原始源名仍保存在XML和manifest中。

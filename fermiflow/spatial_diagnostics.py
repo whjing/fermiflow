@@ -5,6 +5,8 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 
+# 统一提取中心和 r68，拒绝无效数值。
+# Extract a common centroid and r68 and reject invalid values.
 def geometry(source):
     spatial = source.find('spatialModel')
     parameters = {p.get('name'): p for p in spatial.findall('parameter')}
@@ -24,6 +26,8 @@ def geometry(source):
     return ra, dec, radius
 
 
+# 将输入位置与拟合位置按源和组合配对。
+# Pair initial and fitted coordinates by source and model.
 def collect_positions(rows, names, read_errors):
     from astropy.coordinates import SkyCoord
     import astropy.units as u
@@ -80,6 +84,8 @@ def collect_positions(rows, names, read_errors):
     return records
 
 
+# 导出坐标表，并选择绝对坐标或偏移量绘图。
+# Export coordinates and plot absolute positions or offsets.
 def plot_positions(rows, names, output, csv_output, read_errors, coordinates="absolute"):
     import matplotlib.pyplot as plt
     from matplotlib.lines import Line2D
@@ -100,6 +106,8 @@ def plot_positions(rows, names, output, csv_output, read_errors, coordinates="ab
     markers = {'point': 'o', 'gaussian': '^', 'disk': 's'}
     present = [name for name in names if any(r['source'] == name for r in records)]
     figure, axes = plt.subplots(len(present), 2, figsize=(15, 4.8*len(present)+3), squeeze=False)
+    # 每个源单独比较各模型，避免混合不同源的坐标。
+    # Compare models separately for each source.
     for index, name in enumerate(present):
         position, radii = axes[index]
         subset = [r for r in records if r['source'] == name]

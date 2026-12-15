@@ -20,12 +20,16 @@ from .utils import configure_logger, require_file, render_path, run_with_error_l
 logger = logging.getLogger("FermiAnalysis")
 
 
+# 将 MeV 数值转换成产品文件名使用的能量标签。
+# Format MeV values for product filenames.
 def energy_label(energy_mev):
     if energy_mev >= 1000 and energy_mev % 1000 == 0:
         return f"{energy_mev / 1000:g}GeV"
     return f"{energy_mev:g}MeV"
 
 
+# 从 YAML 读取分析设置，允许调用方覆盖能量边界。
+# Load analysis settings with optional energy overrides.
 def load_project(config_file, emin_override=None, emax_override=None):
     config_file = require_file(config_file, "YAML configuration")
     with config_file.open(encoding="utf-8") as handle:
@@ -45,6 +49,8 @@ def load_project(config_file, emin_override=None, emax_override=None):
     if mapsize_deg <= 0 or binsz <= 0:
         raise ValueError("Require mapsize_deg > 0 and binsz > 0.")
 
+    # 先生成能量和目标标签，再展开依赖它们的路径。
+    # Build target and energy labels before expanding dependent paths.
     context = {
         "target": target,
         "emin": emin,
@@ -70,6 +76,8 @@ def load_project(config_file, emin_override=None, emax_override=None):
     context["shared_dir"] = str(shared_dir)
     context["project_data_dir"] = str(shared_dir)  # Legacy path placeholder.
 
+    # 汇总各运行模式共用的观测参数和文件位置。
+    # Collect observation parameters and paths shared across modes.
     project = {
         "config_file": config_file,
         "target": target,
@@ -122,6 +130,8 @@ def load_project(config_file, emin_override=None, emax_override=None):
     return project
 
 
+# 有策略时生成编辑后的 XML，否则沿用输入文件。
+# Use the original XML unless a policy requests an edited copy.
 def edited_model(project, input_model, model_policy):
     """Create and return a policy-edited XML when a policy was supplied."""
     input_model = require_file(input_model, "Input model")
@@ -142,6 +152,8 @@ def edited_model(project, input_model, model_policy):
     return output_model
 
 
+# 将项目设置和本次拟合的能量范围传给 FermiTarget。
+# Pass project settings and the active energy interval to FermiTarget.
 def make_target(
     project,
     name,
@@ -182,6 +194,8 @@ def make_target(
     return target
 
 
+# 核对全能段分析依赖的已有产品。
+# Check prerequisite full-band products.
 def require_full_band_products(project):
     products = project["products_dir"]
     name = project["analysis_name"]
@@ -189,6 +203,8 @@ def require_full_band_products(project):
     require_file(products / f"{name}_bexpmap.fits", "Full-band exposure map")
 
 
+# 按数据依赖顺序生成筛选事件和分箱产品。
+# Prepare selected events and binned products in dependency order.
 def run_prepare(project):
     target = make_target(project, project["analysis_name"], project["products_dir"])
 
@@ -198,6 +214,8 @@ def run_prepare(project):
     target.run_gtmktime()
 
     # check if the livetime cube already exists
+    # 已有活时立方体可直接复用。
+    # Reuse an existing livetime cube.
     if os.path.isfile(target.path_ltcube):
         logger.info(f"Reusing configured livetime cube: {target.path_ltcube}")
     else:
@@ -215,6 +233,8 @@ def run_prepare(project):
     return target
 
 
+# 准备全能段输入模型并启动似然拟合。
+# Prepare the full-band model and run the likelihood fit.
 def run_like(project, input_model, model_policy=None):
     require_full_band_products(project)
     input_model = edited_model(project, input_model, model_policy)
@@ -231,6 +251,8 @@ def run_like(project, input_model, model_policy=None):
     )
 
 
+# 初次分箱拟合从全能段 GTI 和指定谱模型开始。
+# Start each initial bin from the full-band GTI and configured spectrum.
 def run_sed_bin(project, nbins, bin_index, model_policy=None):
     if nbins < 1 or not 0 <= bin_index < nbins:
         raise ValueError(f"--ibin must be between 0 and {nbins - 1}.")
@@ -249,6 +271,8 @@ def run_sed_bin(project, nbins, bin_index, model_policy=None):
     else:
         outdir.mkdir(parents=True)
 
+    # 复制模型后再应用策略，避免改动全能段文件。
+    # Apply edits to a bin-specific copy of the broadband model.
     input_model = outdir / f"{project['target']}_sed_{nbins}bin{number:02d}_input.xml"
     shutil.copy2(base_model, input_model)
     input_model = edited_model(project, input_model, model_policy)
@@ -271,6 +295,8 @@ def run_sed_bin(project, nbins, bin_index, model_policy=None):
     )
 
 
+# 在 MeV 下对数分箱，目录名用 GeV 表示，计算保留原精度。
+# Use full-precision MeV edges and rounded GeV labels for directories.
 def sed_bin_output_dir(project, nbins, bin_index):
     edges = np.geomspace(project["emin"], project["emax"], nbins + 1)
     emin, emax = float(edges[bin_index]), float(edges[bin_index + 1])
@@ -280,6 +306,8 @@ def sed_bin_output_dir(project, nbins, bin_index):
     return (project["products_dir"] / tag).resolve(), emin, emax
 
 
+# 重拟合复用已有分箱产品，只更换本次输入模型。
+# Reuse bin products with the supplied refit model.
 def run_sed_bin_fit(project, nbins, bin_index, input_model, model_policy=None):
     """Refit an existing SED bin without repeating event selection."""
     if nbins < 1 or not 0 <= bin_index < nbins:
@@ -321,6 +349,8 @@ def run_sed_bin_fit(project, nbins, bin_index, input_model, model_policy=None):
     )
 
 
+# 从视场边长和像素尺度确定 TS 图网格。
+# Derive the TS grid from field size and pixel scale.
 def run_tsmap(project, input_model, size, binsz, model_policy=None):
     require_full_band_products(project)
     input_model = edited_model(project, input_model, model_policy)
@@ -338,6 +368,8 @@ def run_tsmap(project, input_model, size, binsz, model_policy=None):
     )
 
 
+# 为各模式声明共用参数和专用参数。
+# Declare shared and mode-specific arguments.
 def parse_args():
     parser = argparse.ArgumentParser(prog="fermiflow run", description="Run a Fermitools analysis using a project YAML.")
     parser.add_argument("--config", type=Path, required=True, help="Project YAML file.")
@@ -379,6 +411,8 @@ def parse_args():
     )
     args = parser.parse_args()
 
+    # 按所选模式检查输入，命令行能段编号从 1 开始。
+    # Validate mode inputs and one-based bin numbers.
     if args.mode in {"like", "tsmap"} and args.input_model is None:
         parser.error("--input-model is required for like and tsmap modes.")
     if args.mode in {"bin", "bin-fit"} and (args.nbins is None or args.ibin is None):
@@ -393,6 +427,8 @@ def parse_args():
     return args
 
 
+# 加载项目并为本次运行配置日志。
+# Load the project and configure logging for this run.
 def main(args):
     project = load_project(args.config, args.emin, args.emax)
     log_name = args.log_name or f"{args.mode}_{project['energy_label']}"
@@ -412,6 +448,8 @@ def main(args):
 
     model_policy = load_model_policy(args.model_policy) if args.model_policy else None
 
+    # 分派运行模式，进入计算函数前将能段编号转换为从 0 开始。
+    # Dispatch the workflow and convert bin numbers to zero-based indices.
     if args.mode == "prepare":
         run_prepare(project)
     elif args.mode == "like":

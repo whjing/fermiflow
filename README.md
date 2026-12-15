@@ -163,17 +163,24 @@ fermiflow spectral-grid --config ../config/spectral_100MeV.yaml --compare-likeli
 
 ## 7. 分能段 SED 与重拟合
 
-将选定的全能段谱结果设为项目配置的 `files.sed_model`，并填写 `files.base_gti`：
+启用 Python 汇总并有匹配的目标源时，程序在 `*_pyLikelihood.xml` 旁写入 `*_pyLikelihood_results.dat`。该文件保留普通源的命令行 TS，对 `pyLikelihood.sources` 和缺少 TS 的延展源调用 `like.Ts(reoptimize=True)`，跳过自动补算银河及各向同性背景。逐源查看 `TS origin` 可确认来源。指定源另存通量和误差，能量通量单位为 MeV cm⁻² s⁻¹。原 MINUIT 文件保持不变。
+
+新 SED 模板使用合并结果。旧配置需手动调整 `sed_filter.jobs[].results_file`。若只用已有 MINUIT 文件，仍可沿用原路径。要在每个能段测量两个源，请把两个 XML 源名同时列入 `pyLikelihood.sources` 和 `sed_filter.keep_normalization_sources`。
+
+在项目 `scripts/` 下用一份 YAML 生成初次拟合和按 TS 筛选的重拟合任务。
 
 ```bash
-fermiflow run --config ../config/proj_100MeV.yaml --mode bin --nbins 6 --ibin 1
-# 每个能段分别运行，ibin 从1开始
-fermiflow init --mode sed-filter --config ../config/sed_filter.yaml
-# jobs 中逐项填写同一能段的 input_model、results_file 和 ibin
-fermiflow sed-filter --config ../config/sed_filter.yaml
-fermiflow sed-submit --config ../config/sed_filter.yaml
-bash ../sbatch/sed_6bin_tslt2/submit_sed_filter.sh
+fermiflow init --mode sed-grid --target myTarget --config ../config/sed_grid.yaml
+# 对齐全能段参数、GTI、ltcube、sed_model 和 XML 源名
+fermiflow sed-grid --config ../config/sed_grid.yaml
+bash ../products_100MeV-500GeV/sed/sbatch/submit_initial.sh
+
+# 等待拟合结束，核对 sed_filter.jobs 中的 XML/results 配对，只保留需要重跑的 bin
+fermiflow sed-grid --config ../config/sed_grid.yaml --refit
+bash ../products_100MeV-500GeV/sed/sbatch/submit_refit.sh
 ```
+
+`--refit` 仅放开 TS 严格大于阈值的源、`keep_normalization_sources` 和弥散背景的归一化。如只需旧版低 TS 筛选，使用 `sed-grid --filter-only`。
 
 直接重拟合单个能段可用 `run --mode bin-fit --input-model <修改后的_input.xml>`。`pyLikelihood.sources` 控制拟合结束时打印的源列表。[SED 详情](docs/sed.md#分能段-sed)
 

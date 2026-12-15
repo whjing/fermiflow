@@ -38,6 +38,8 @@ GAUSSIAN_R68_PER_SIGMA = math.sqrt(-2.0 * math.log(1.0 - 0.68))
 DISK_R68_PER_RADIUS = math.sqrt(0.68)
 
 
+# 解析生成、重拟合准备、比较和绘图选项。
+# Parse grid generation, fit preparation, comparison and plotting options.
 def parse_args():
     parser = argparse.ArgumentParser(prog="fermiflow spatial-grid", description=__doc__)
     parser.add_argument("--config", required=True, type=Path, help="Spatial-grid YAML defining the source combinations.")
@@ -66,6 +68,8 @@ def parse_args():
     return args
 
 
+# 将 YAML 中的相对路径转换为绝对路径。
+# Resolve paths relative to the YAML directory.
 def resolve_path(value, base_dir):
     """Resolve one YAML path relative to its YAML file."""
     if value is None:
@@ -74,11 +78,15 @@ def resolve_path(value, base_dir):
     return path if path.is_absolute() else (base_dir / path).resolve()
 
 
+# 读取组合配置。
+# Load the grid specification.
 def load_grid_config(config_path):
     with config_path.open(encoding="utf-8") as handle:
         return yaml.safe_load(handle) or {}
 
 
+# 确定各组合共用的输出根目录。
+# Locate the output root shared by all combinations.
 def output_root_from_grid(grid, base_dir):
     output_root = resolve_path(grid.get("base", {}).get("output_root"), base_dir)
     if output_root is None:
@@ -86,6 +94,8 @@ def output_root_from_grid(grid, base_dir):
     return output_root
 
 
+# 从清单恢复组合与产品路径的对应关系。
+# Restore model and product paths from the manifest.
 def read_manifest(path):
     if not path.is_file():
         raise FileNotFoundError(f"Grid manifest not found: {path}")
@@ -93,6 +103,8 @@ def read_manifest(path):
         return list(csv.DictReader(handle))
 
 
+# 保存清单供后续阶段复用。
+# Persist the manifest for later stages.
 def write_manifest(path, rows, fieldnames):
     with path.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=fieldnames, extrasaction="ignore")
@@ -100,17 +112,23 @@ def write_manifest(path, rows, fieldnames):
         writer.writerows(rows)
 
 
+# 在原有列之外补上新阶段需要的列。
+# Extend existing columns for the next stage.
 def extend_fieldnames(rows, required_fields):
     existing = list(rows[0]) if rows else []
     return [*existing, *(field for field in required_fields if field not in existing)]
 
 
+# 将标识转换成适合文件名的文本。
+# Format a label for use in filenames.
 def file_label(value):
     """Keep full source names while making them safe as path components."""
     label = re.sub(r"[^A-Za-z0-9._-]+", "-", str(value).strip())
     return label.strip("-") or "source"
 
 
+# 统一模型名称并检查支持的形态。
+# Normalize and validate morphology names.
 def model_key(value):
     key = str(value).lower()
     if key not in MODEL_TYPES:
@@ -119,6 +137,8 @@ def model_key(value):
     return key
 
 
+# 展开单个源的可选形态，缺失状态只代表一种假设。
+# Expand one source's shapes and its absent hypothesis.
 def source_options(source_config):
     """Return every present/absent and model option for one configured source."""
     include_values = source_config.get("include", [True])
@@ -134,6 +154,8 @@ def source_options(source_config):
     return options
 
 
+# 从 XML 中提取空间参数。
+# Read spatial parameters from XML.
 def source_spatial(source):
     spatial = source.find("spatialModel")
     if spatial is None:
@@ -149,6 +171,8 @@ def source_spatial(source):
     return spatial, parameters, ra, dec
 
 
+# 把不同模型的宽度转换到统一的 68% 包含半径。
+# Convert model widths to a common 68% containment radius.
 def source_r68(spatial, parameters):
     """Derive containment r68 from an existing radial model, in degrees."""
     try:
@@ -163,6 +187,8 @@ def source_r68(spatial, parameters):
     return None
 
 
+# 从中心和 r68 构造对应形态的 XML 参数。
+# Build morphology-specific XML parameters from the centroid and r68.
 def build_spatial_model(model, ra, dec, r68=None):
     """Build a fixed-position Fermitools spatial model from common r68 input."""
     source_type, spatial_type = MODEL_TYPES[model]
@@ -218,6 +244,8 @@ def build_spatial_model(model, ra, dec, r68=None):
     return source_type, spatial
 
 
+# 优先使用指定初值，其余位置和宽度从输入模型继承。
+# Use explicit seeds and inherit remaining geometry from the input model.
 def set_source_spatial_model(source, model, seed=None):
     """Replace one source's spatial model, retaining template coordinates by default."""
     old_spatial, parameters, template_ra, template_dec = source_spatial(source)
@@ -244,6 +272,8 @@ def set_source_spatial_model(source, model, seed=None):
     source.set("type", source_type)
 
 
+# 按源的配置顺序拼接标签，N 标记未纳入的源。
+# Build tags in source order with N for absent sources.
 def hypothesis_tag(source_configs, choices):
     """Keep every source in YAML order, including absent sources as N."""
     codes = {"point": "P", "gaussian": "G", "disk": "D"}
@@ -254,6 +284,8 @@ def hypothesis_tag(source_configs, choices):
     return "-".join(parts)
 
 
+# 在复制模板前解析数据和背景文件路径。
+# Resolve data and background paths before copying templates.
 def resolve_template_paths(config, base_dir):
     """Make copied Fermipy YAML paths independent of the generated YAML location."""
     config = copy.deepcopy(config)
@@ -270,6 +302,8 @@ def resolve_template_paths(config, base_dir):
     return config
 
 
+# 只向空间拟合传递当前组合包含的受检源。
+# Pass only included test sources to the spatial fit.
 def grid_sources(source_configs, choices):
     sources = []
     for source_config, choice in zip(source_configs, choices):
@@ -282,6 +316,8 @@ def grid_sources(source_configs, choices):
     return sources
 
 
+# 为一个空间组合生成 Slurm 作业。
+# Write a Slurm job for one spatial hypothesis.
 def write_sbatch(path, tag, config_path, slurm):
     """Write one independent Slurm job; submission remains an explicit later step."""
     nodes = slurm.get("nodes", [])
@@ -320,6 +356,8 @@ def write_sbatch(path, tag, config_path, slurm):
     path.chmod(0o750)
 
 
+# 汇总作业路径，生成按顺序提交的脚本。
+# Collect job paths into a sequential submission script.
 def write_submit_script(path, sbatch_files):
     """Write a manual submit helper that submits the already generated jobs."""
     commands = [
@@ -340,6 +378,8 @@ def write_submit_script(path, sbatch_files):
     path.chmod(0o750)
 
 
+# 为计算节点生成 Conda 环境初始化命令。
+# Prepare Conda activation on compute nodes.
 def conda_activation_lines(slurm):
     """Return portable Conda initialization lines for generated batch scripts."""
     if slurm.get("conda_sh"):
@@ -353,6 +393,8 @@ def conda_activation_lines(slurm):
     ]
 
 
+# 用模板保留谱和背景设置，将拟合后的空间信息写入 gtlike 输入。
+# Transfer fitted geometry into the likelihood template while retaining spectra and backgrounds.
 def build_relocated_input(template_model, spatial_model, output_model, row, source_names):
     """Copy one fixed template, changing only grid-source spatial information.
 
@@ -371,6 +413,8 @@ def build_relocated_input(template_model, spatial_model, output_model, row, sour
         source.get("name"): source for source in fitted_root.findall("source")
     }
 
+    # 逐源处理缺失假设和空间模型替换。
+    # Handle removals and spatial replacements source by source.
     for source_name in source_names:
         template_source = template_sources.get(source_name)
         if template_source is None:
@@ -403,6 +447,8 @@ def build_relocated_input(template_model, spatial_model, output_model, row, sour
     template_tree.write(output_model, encoding="UTF-8", xml_declaration=True)
 
 
+# 解析作业、日志和执行目录。
+# Resolve job, log and working directories.
 def resolve_slurm_config(config, base_dir, default_root, default_name):
     """Resolve one Slurm block and create its stable output directories."""
     config = dict(config or {})
@@ -423,6 +469,8 @@ def resolve_slurm_config(config, base_dir, default_root, default_name):
     return config
 
 
+# 将每个组合的输入 XML 绑定到对应的似然作业。
+# Bind each likelihood job to its model XML.
 def write_gtlike_sbatch(path, tag, project_config, input_model, job_log, slurm):
     """Write one gtlike job that writes directly to the manifest-recorded Slurm log."""
     nodes = slurm.get("nodes", [])
@@ -462,6 +510,8 @@ def write_gtlike_sbatch(path, tag, project_config, input_model, job_log, slurm):
     path.chmod(0o750)
 
 
+# 检查模板和源名后再展开模型组合。
+# Validate templates and source names before expanding the grid.
 def generate_grid(config_path):
     """Create XML, spatial YAML, Slurm scripts, and a manifest for every hypothesis."""
     base_dir = config_path.parent
@@ -505,6 +555,8 @@ def generate_grid(config_path):
     rows = []
     sbatch_files = []
     options = [source_options(item) for item in source_configs]
+    # 对各源选项取笛卡尔积，每组独立复制原模型。
+    # Clone the base model for each Cartesian product of source options.
     for index, choices in enumerate(itertools.product(*options)):
         tag = hypothesis_tag(source_configs, choices)
         tree = copy.deepcopy(original_tree)
@@ -527,6 +579,8 @@ def generate_grid(config_path):
         ET.indent(tree, space="  ")
         tree.write(model_path, encoding="UTF-8", xml_declaration=True)
 
+        # 全 N 组合保留模型和清单记录，跳过空间作业。
+        # Keep all-absent entries in the grid without scheduling a spatial fit.
         all_absent = not any(choice["include"] for choice in choices)
         output_dir = output_root / tag
         config_file = output_root / f"{tag}_spatial.yaml"
@@ -596,6 +650,8 @@ def generate_grid(config_path):
     print(f"Submit script: {submit_script}")
 
 
+# 读取空间阶段清单并准备似然作业。
+# Prepare likelihood jobs from the spatial manifest.
 def prepare_gtlike(config_path):
     """Turn completed Fermipy spatial models into fixed-space gtlike inputs."""
     base_dir = config_path.parent
@@ -628,6 +684,8 @@ def prepare_gtlike(config_path):
     sbatch_files = []
     prepared = 0
 
+    # 全 N 组合无需最终空间 XML，其他组合检查拟合产品。
+    # Only hypotheses with included sources require spatial output.
     for index, row in enumerate(rows):
         all_absent = bool(grid.get("sources")) and all(
             row.get(item["name"]) == "absent" for item in grid["sources"]
@@ -663,6 +721,8 @@ def prepare_gtlike(config_path):
             row,
             source_names=[item["name"] for item in grid.get("sources", [])],
         )
+        # 在新位置写入后再按策略设置自由参数。
+        # Apply the free parameter policy after updating source positions.
         if policy:
             _, original_free, final_free = apply_model_policy(
                 reloc_input, reloc_input, policy
@@ -706,6 +766,8 @@ def prepare_gtlike(config_path):
     print(f"Submit script   : {submit_script}")
 
 
+# 按拟合阶段区分同一源的多个 TS 值。
+# Separate per-source TS values by fit stage.
 def read_source_ts(text, source_names):
     """Keep the last per-source TS separately for each fitting stage."""
     number = r"([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)"
@@ -737,6 +799,8 @@ def read_source_ts(text, source_names):
     return values
 
 
+# 固定其他源的选择，比较一个源的不同形态。
+# Compare one morphology at a time with companion choices held constant.
 def print_source_comparisons(rows, source_names):
     """Compare one source while holding every configured companion fixed."""
     for source_name in source_names:
@@ -765,6 +829,8 @@ def print_source_comparisons(rows, source_names):
             print(f"{companions_text}: best={best.get(source_name)}; {details}")
 
 
+# 配对包含和移除同一源的模型。
+# Pair hypotheses with and without each source.
 def print_optional_source_tests(rows, source_names):
     """Print TS for optional-source presence tests whenever an absent pair exists."""
     for source_name in source_names:
@@ -788,6 +854,8 @@ def print_optional_source_tests(rows, source_names):
                 )
 
 
+# 从空间拟合产品中读取误差。
+# Read uncertainties from spatial fit products.
 def read_spatial_errors(output_dir, name, model):
     """Read Fermipy's per-source localization or extension FITS table."""
     if not output_dir:
@@ -821,6 +889,8 @@ def read_spatial_errors(output_dir, name, model):
         return {}
 
 
+# 从日志恢复逐源拟合状态。
+# Recover per-source fit status from the log.
 def logged_spatial_status(path):
     """Recover explicit per-source outcomes when localization FITS are unavailable."""
     statuses = {}
@@ -850,6 +920,8 @@ def logged_spatial_status(path):
     return statuses
 
 
+# 整理坐标、延展和可用误差供表格使用。
+# Prepare coordinates, extent and available uncertainties for tables.
 def spatial_table_values(source, model, errors):
     missing = r"\ldots"
     extension = "---" if model == "point" else missing
@@ -865,6 +937,8 @@ def spatial_table_values(source, model, errors):
     if errors.get("failed"):
         errors = {}
     # Attach errors only when the fit product corresponds to the XML center.
+    # 只在拟合中心与 XML 一致时附加误差。
+    # Attach uncertainties only when the fitted center matches the XML.
     if not all(math.isclose(value, errors.get(key, math.nan), rel_tol=0, abs_tol=1 / 3600)
                for key, value in (("ra", ra), ("dec", dec))):
         errors = {}
@@ -891,6 +965,8 @@ def spatial_table_values(source, model, errors):
     return symmetric(ra, "ra_err"), symmetric(dec, "dec_err"), extension
 
 
+# 按成分数量组织论文表格。
+# Group publication rows by component count.
 def write_likelihood_latex(path, rows, source_names, reference):
     def label(name, model):
         escaped = re.sub(r"([&#%_$\{\}])", r"\\\1", name)
@@ -938,6 +1014,8 @@ def write_likelihood_latex(path, rows, source_names, reference):
 
 
 
+# 每个模型按源逐行导出，保留比较统计量。
+# Export one row per component with model statistics.
 def write_spatial_csv(path, rows, source_names, reference):
     """One numeric CSV row per component, with model-level statistics repeated."""
     records = []
@@ -972,6 +1050,8 @@ def write_spatial_csv(path, rows, source_names, reference):
     write_manifest(path, records, fields)
 
 
+# 默认点源计 4，延展 srcE 计 6，其他延展源计 5，可由配置覆盖。
+# Default k is 4 for points, 6 for extended srcE and 5 for other extended sources, with overrides.
 def spatial_comparison_k(root, row, source_names, comparison):
     """Count tested-component parameters only; omit common backgrounds."""
     counts = comparison.get("parameter_counts", {})
@@ -985,6 +1065,8 @@ def spatial_comparison_k(root, row, source_names, comparison):
     return total
 
 
+# 合并清单、拟合日志和模型参数进行比较。
+# Join manifest entries, logs and model parameters for comparison.
 def compare_likelihood(config_path, reference_tag=None, latex_path=None, csv_path=None):
     """Rank completed gtlike combinations using manifest metadata, not filename rules."""
     base_dir = config_path.parent
@@ -1000,6 +1082,8 @@ def compare_likelihood(config_path, reference_tag=None, latex_path=None, csv_pat
     if spatial_log_dir is None:
         spatial_log_dir = output_root / "logs" / "spatial_grid"
     completed = []
+    # 分别检查各组合的结果和完成状态。
+    # Validate each model and its completion status.
     for row in rows:
         input_path = row.get("reloc_input_model", "")
         if not input_path.endswith("_input.xml"):
@@ -1053,6 +1137,8 @@ def compare_likelihood(config_path, reference_tag=None, latex_path=None, csv_pat
     if not completed:
         print("No completed fits with a readable MINUIT XML.")
         return
+    # 指定参考模型后，所有差值都以它为基准。
+    # Use the requested reference for all differences.
     if reference_tag:
         reference = next((row for row in completed if row["tag"] == reference_tag), None)
         if reference is None:
@@ -1065,6 +1151,8 @@ def compare_likelihood(config_path, reference_tag=None, latex_path=None, csv_pat
     ordered = sorted(completed, key=lambda row: row["rank_likelihood"])
     best = ordered[0]["nll"]
     print("\nAll completed models (command-line MINUIT)")
+    # 逐模型计算相对统计量，区分参考差值与绝对排名。
+    # Compute reference differences independently of absolute ranks.
     for row in ordered:
         row["rank"] = row["rank_likelihood"]
         row["delta_ts_from_best"] = 2 * (row["nll"] - best)
@@ -1117,6 +1205,8 @@ def compare_likelihood(config_path, reference_tag=None, latex_path=None, csv_pat
         print(f"Saved LaTeX table rows: {latex_path}")
 
 
+# 将 DS9 等高线文本拆成连续的坐标段。
+# Parse DS9 contours into connected coordinate segments.
 def read_ds9_contours(contour_file):
     """Read DS9 .ctr contour blocks as (RA, Dec) lists."""
     contours = []
@@ -1140,6 +1230,8 @@ def read_ds9_contours(contour_file):
     return contours
 
 
+# 提取区域标签供绘图使用。
+# Extract the region label for plotting.
 def region_label(region):
     """Keep only the source name in plot labels, not DS9 fit annotations."""
     text = str(region.meta.get("text", "")).strip()
@@ -1147,6 +1239,8 @@ def region_label(region):
 
 
 
+# 指定中心和边长时用 WCS 换算像素范围，否则沿用原图。
+# Convert sky bounds to pixels with WCS or use the full image.
 def plot_limits(wcs, shape, config):
     """Return pixel bounds of a sky-centred field, or the original image extent."""
     center, size = config.get("center"), config.get("size")
@@ -1174,6 +1268,8 @@ def plot_limits(wcs, shape, config):
     return (float(x.min()), float(x.max())), (float(y.min()), float(y.max()))
 
 
+# 读取绘图配置和模型清单。
+# Load plot settings and the model manifest.
 def plot_grid(config_path):
     """Plot completed DS9 regions over the optional TS map declared in YAML."""
     try:
@@ -1198,6 +1294,8 @@ def plot_grid(config_path):
     if not manifest.is_file():
         raise FileNotFoundError(f"Grid manifest not found: {manifest}")
     rows = read_manifest(manifest)
+    # 坐标比较图可以独立于 TS 底图生成。
+    # Generate position diagnostics independently of the TS image.
     if plot_config.get("position_comparison", True):
         from .spatial_diagnostics import plot_positions
         plot_positions(
@@ -1239,6 +1337,8 @@ def plot_grid(config_path):
     vmax = np.nanpercentile(data, percentile)
     axes = []
     image = None
+    # 为每个组合叠加相应区域和射电轮廓。
+    # Overlay the model regions and radio contours for each panel.
     for index, row in enumerate(rows, start=1):
         axis = figure.add_subplot(nrows, ncols, index, projection=wcs)
         image = axis.imshow(
@@ -1288,6 +1388,8 @@ def plot_grid(config_path):
     print(f"Saved spatial-grid plot: {output_png}")
 
 
+# 按命令选项进入相应阶段。
+# Dispatch the selected grid stage.
 def main():
     args = parse_args()
     config_path = args.config.expanduser().resolve()

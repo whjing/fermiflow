@@ -77,6 +77,23 @@ $$
 
 ## 分能段 SED
 
+在项目 `scripts/` 下用一份 YAML 生成初次拟合和按 TS 筛选的重拟合任务。
+
+```bash
+fermiflow init --mode sed-grid --target myTarget --config ../config/sed_grid.yaml
+# 对齐全能段参数、GTI、ltcube、sed_model 和 XML 源名
+fermiflow sed-grid --config ../config/sed_grid.yaml
+bash ../products_100MeV-500GeV/sed/sbatch/submit_initial.sh
+
+# 等待拟合结束，核对 sed_filter.jobs 中的 XML/results 配对，只保留需要重跑的 bin
+fermiflow sed-grid --config ../config/sed_grid.yaml --refit
+bash ../products_100MeV-500GeV/sed/sbatch/submit_refit.sh
+```
+
+`--refit` 仅放开 TS 严格大于阈值的源、`keep_normalization_sources` 和弥散背景的归一化。如只需旧版低 TS 筛选，使用 `sed-grid --filter-only`。
+
+### 手动运行单个能段
+
 将选定全能段谱拟合结果复制为 `shared/myTarget_sed_input.xml`，在100MeV项目配置中设置：
 
 ```yaml
@@ -95,21 +112,15 @@ fermiflow run --config ../config/proj_100MeV.yaml --mode bin --nbins 6 --ibin 1
 
 `ibin` 从1到6分别执行，输出按能段放在 `products_100MeV-500GeV/bin_*/`。源摘要由 `pyLikelihood.sources` 控制，包含TS、photon flux、energy flux和谱参数。
 
-## 按 TS 筛选并重跑
+## 仅筛选 XML
 
 ```bash
-fermiflow init --mode sed-filter --config ../config/sed_filter.yaml
+fermiflow sed-grid --config ../config/sed_grid.yaml --filter-only
 ```
 
-在 `jobs` 中手动配对 `ibin`、原输入 XML 与该 bin 的 `*_minuit_results.dat`，设置 `ts_threshold`。`keep_normalization_sources` 指定保留归一化原有自由状态的源。
+该模式也可直接读取旧筛选 YAML。它只固定低于阈值的源，保留指定源归一化原有的自由状态，其他源参数不变，不生成作业。常规批量重拟合直接使用 `--refit`，无需先筛选。
 
-```bash
-fermiflow sed-filter --config ../config/sed_filter.yaml
-fermiflow sed-submit --config ../config/sed_filter.yaml
-bash ../sbatch/sed_6bin_tslt2/submit_sed_filter.sh
-```
-
-筛选后生成 `*-tsltX_input.xml` 并打印自由参数修改前后数量。重拟合任务通过 `bin-fit` 使用新 XML，提交间隔3秒。单个 bin 也可直接运行：
+仅筛选时生成 `*-tsltX_input.xml` 并打印自由参数修改前后数量。如需批量使用已生成的 XML，移除合并配置中的 `sed_filter` 段，在 `sed_grid.refits` 逐项填写 `ibin` 和 `input_model`，再运行 `sed-grid --refit`。单个 bin 也可直接运行：
 
 ```bash
 fermiflow run --config ../config/proj_100MeV.yaml --mode bin-fit --nbins 6 --ibin 4 --input-model ../products_100MeV-500GeV/bin_04_.../myTarget_sed_6bin04-tslt2_input.xml

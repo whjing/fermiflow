@@ -1,4 +1,7 @@
 import os
+from pathlib import Path
+from pprint import pformat
+from .edit_model import read_ts_values
 import gt_apps as my_apps
 from LATSourceModel import SourceList
 from GtApp import GtApp
@@ -19,6 +22,8 @@ print = logger.info
 
 
 class FermiTarget:
+    # 保存观测设置，统一构造后续工具共用的文件路径。
+    # Store observation settings and derive paths shared by the tools.
     def __init__(
         self,
         name,
@@ -70,6 +75,8 @@ class FermiTarget:
         self.mapsize_deg = float(mapsize_deg)
         self.binsz = float(binsz)
 
+        # 由角尺度计算像素数，排除空网格。
+        # Convert angular dimensions to a nonempty pixel grid.
         if self.mapsize_deg <= 0 or self.binsz <= 0:
             raise ValueError("mapsize_deg and binsz must be positive.")
 
@@ -123,6 +130,8 @@ class FermiTarget:
             self.dir_products, f"{self.name}_srcmaps.fits"
         )  # source maps file path
 
+        # 复用指定的活时立方体，缺失时在该路径生成。
+        # Reuse the configured livetime cube or create it at the same path.
         # Keep a configured ltcube in the project data directory.  When it
         # does not exist yet, gtltcube will create it at this exact path.
         if path_ltcube is not None:
@@ -139,6 +148,8 @@ class FermiTarget:
         # binned exposure map file path 
         self.path_bexpmap = os.path.join(self.dir_products, f"{self.name}_bexpmap.fits")
 
+    # 执行外部工具并将输出逐行转入项目日志。
+    # Stream external tool output into the project log.
     def _call(self, tool_obj):
         """
         通用工具运行器：负责提取命令、执行、并【实时】把 C++ 输出抓进 Python 日志和终端
@@ -167,6 +178,8 @@ class FermiTarget:
         if process.returncode != 0:
             raise subprocess.CalledProcessError(process.returncode, cmd)
 
+    # 核对原始数据是否齐全。
+    # Check the raw data inputs.
     def exam_rawdata(self):
         """Check the raw data directory structure and file naming conventions."""
         print(f"[{self.name}] [RUN] Checking raw data directory structure and file naming conventions...")
@@ -188,6 +201,8 @@ class FermiTarget:
 
         print(f"[DONE] Raw data directory structure and file naming conventions check passed.\n")
 
+    # 把事件文件路径汇总为 gtselect 的输入列表。
+    # Write an event list for gtselect.
     def export_evtlist(self, dir_rawdata=None):
         """生成包含所有原始事件文件的列表 (txt)"""
         self.path_evtlist = os.path.join(self.dir_rawdata, self.file_evtlist)
@@ -198,6 +213,8 @@ class FermiTarget:
 
         return self.path_evtlist
 
+    # 初筛使用原始事件列表，分能段时从已有 GTI 文件继续筛选。
+    # Select events from raw files or narrow an existing GTI selection.
     def run_gtselect(self, startfrom = "evtlist"):
         if self.path_evtlist and startfrom == "evtlist":
             logger.info(f"Using event list file as input for gtselect: {self.path_evtlist}")
@@ -225,6 +242,8 @@ class FermiTarget:
         self._call(my_apps.filter)
         print(f"[DONE] gtselect finished.\n")
 
+    # 按航天器状态和数据质量筛选有效观测时间。
+    # Filter good time intervals by spacecraft state and data quality.
     def run_gtmktime(self, filter_exp="(DATA_QUAL>0)&&(LAT_CONFIG==1)", roicut="no"):
         """Execute gtmktime"""
         print(f"[RUN] Starting gtmktime...")
@@ -236,6 +255,8 @@ class FermiTarget:
         self._call(my_apps.maketime)
         print(f"[DONE] gtmktime finished.\n")
 
+    # 将光子投影到二维计数图。
+    # Bin photons into a two-dimensional counts map.
     def run_gtbin_cmap(
         self, proj="AIT", coordsys="CEL", axisrot=0.0):
         """执行 gtbin 生成 2D 计数图 (像素大小、投影方式作为可变参数)"""
@@ -255,6 +276,8 @@ class FermiTarget:
         my_apps.evtbin["enumbins"] = self.enumbins
         self._call(my_apps.evtbin)
 
+    # 增加能量轴，生成分箱似然分析需要的计数立方体。
+    # Add an energy axis to build the counts cube for binned fits.
     def run_gtbin_ccube(
         self, proj="AIT", coordsys="CEL", ebinalg="LOG"
     ):
@@ -278,6 +301,8 @@ class FermiTarget:
         self._call(my_apps.evtbin)
         print("[DONE] gtbin counts cube generation finished.\n")
 
+    # 准备分析依赖的模型文件。
+    # Prepare model files required by the analysis.
     def download_models(
         self,
         url="https://fermi.gsfc.nasa.gov/ssc/data/access/lat/fl16y/gll_psc_16yr_v38.xml",
@@ -287,6 +312,8 @@ class FermiTarget:
         os.system(f"wget -c {url} -P {self.dir_rawdata}")
         print(f"[DONE] Model file download finished.\n")
 
+    # 读取 XML 参数时考虑 scale 对物理值的影响。
+    # Account for XML scale when reading physical values.
     @staticmethod
     def _xml_parameter_value(parameters, name):
         """Return the physical XML parameter value, including its scale."""
@@ -299,6 +326,8 @@ class FermiTarget:
         except (TypeError, ValueError):
             return None
 
+    # 从模型生成 CARTA 区域，区分点源和延展源。
+    # Build CARTA regions that distinguish point and extended sources.
     def write_carta_regions_from_model(self, model_file, region_file, catalog_sources=None):
         """Write CARTA markers for point, radial, and catalog map sources."""
         catalog_sources = catalog_sources or {}
@@ -388,6 +417,8 @@ class FermiTarget:
                 "; ".join(skipped),
             )
 
+    # 根据源表和观测范围构造初始 XML。
+    # Build the initial XML from the catalog and observation region.
     def run_make4FGLxml(
         self,
         DR=4,
@@ -432,6 +463,8 @@ class FermiTarget:
         )
         print(f"[{self.name}] [DONE] 4FGL XML model generated: {self.path_model_input}\n")
 
+    # 检查自由参数数量是否超过设定上限。
+    # Check the free parameter count against the configured limit.
     def check_free_params(self, max_free=70):
         """
         检查输入 XML 模型中的自由参数数量，如果超过 max_free 则抛出异常暂停流水线。
@@ -460,6 +493,8 @@ class FermiTarget:
 
         print(f"[DONE] Parameter check passed. Safe to run gtlike.\n")
 
+    # 统计不同入射角的有效观测时间。
+    # Accumulate livetime as a function of incidence angle.
     def run_gtltcube(self, zmax=90, dcostheta=0.025, binsz=1):
         """
         6. compute livetimes and exposure
@@ -474,6 +509,8 @@ class FermiTarget:
         self._call(my_apps.expCube)
         print(f"[DONE] gtltcube finished. Saved as: {self.path_ltcube}\n")
 
+    # 将活时和仪器响应结合，生成分箱曝光图。
+    # Combine livetime and the instrument response into binned exposure.
     def run_gtexpcube2(
         self,
         cmap="none",
@@ -508,6 +545,8 @@ class FermiTarget:
         expCube2["enumbins"] = self.enumbins
         self._call(expCube2)
 
+    # 利用输入模型和曝光计算逐源预测计数图。
+    # Compute predicted count maps for the sources in the model.
     def run_gtsrcmaps(self, input_model, output_srcmaps=None):
         """
         Generate source maps using an explicitly specified XML model.
@@ -536,6 +575,8 @@ class FermiTarget:
 
         return output_srcmaps
 
+    # 为一次命令行拟合指定优化器、数据和输出文件。
+    # Configure the optimizer, data and outputs for one gtlike pass.
     def run_gtlike(
         self,
         input_model,
@@ -590,6 +631,59 @@ class FermiTarget:
 
         return output_model
 
+    def _export_source_ts(self, like, model_file, output, fluxes, ret_code):
+        """Merge CLI TS with Python scans, preserving per-source provenance."""
+        cli_file = Path(model_file).with_name(Path(model_file).stem + "_results.dat")
+        cli_ts = read_ts_values(cli_file)
+        if not cli_ts:
+            logger.warning("No usable TS entries found in %s", cli_file)
+        backgrounds = {Path(path).stem for path in (self.path_diffuse, self.path_pointsrc) if path}
+        records = {}
+        scan = list(fluxes)
+
+        # 弥散背景与延展源都可能标为 DiffuseSource，需区分空间模板。
+        # Distinguish extended sources from diffuse backgrounds by spatial type.
+        for source in ET.parse(model_file).getroot().findall("source"):
+            name = source.get("name")
+            spatial = source.find("spatialModel")
+            shape = spatial.get("type") if spatial is not None else None
+            if name in backgrounds or shape in {"MapCubeFunction", "ConstantValue"}:
+                continue
+            ts = cli_ts.get(name)
+            if ts is not None and np.isfinite(ts):
+                records[name] = {"TS value": float(ts), "TS origin": "gtlike MINUIT"}
+            elif source.get("type") == "DiffuseSource" and name not in fluxes:
+                scan.append(name)
+
+        # 只重算指定源及缺少 TS 的延展源。已有的命令行结果保留作对照。
+        # Rescan requested sources and missing extended sources, retaining prior TS.
+        values = {}
+        for name in scan:
+            ts = float(like.Ts(name, reoptimize=True, verbosity=0))
+            if not np.isfinite(ts):
+                raise ValueError(f"Nonfinite pyLikelihood TS for {name}")
+            values[name] = ts
+            record = {"TS value": ts, "TS origin": "pyLikelihood",
+                      "MINUIT return code": int(ret_code)}
+            if name in records:
+                record["gtlike TS"] = records[name]["TS value"]
+            if name in fluxes:
+                for key, value in zip(("Photon flux", "Photon flux error",
+                                       "Energy flux", "Energy flux error"), fluxes[name]):
+                    record[key] = float(value) if np.isfinite(value) else None
+                record["Photon flux unit"] = "ph cm^-2 s^-1"
+                record["Energy flux unit"] = "MeV cm^-2 s^-1"
+                record["Energy range (MeV)"] = (float(self.emin), float(self.emax))
+            else:
+                logger.info("Supplemental extended-source TS for %s: %.3f", name, ts)
+            records[name] = record
+
+        output.write_text(pformat(records, sort_dicts=False) + "\n", encoding="utf-8")
+        logger.info("Merged TS results: %s (%d Python scans, %d sources)", output, len(scan), len(records))
+        return values
+
+    # 通过 Python 重新拟合，计算指定源的统计量。
+    # Refit through Python to obtain statistics for selected sources.
     def print_fit_summary(self, model_file, srcmaps, summary_sources=None):
         """Print final likelihood, TS, fluxes, and spectra for selected sources."""
 
@@ -626,6 +720,8 @@ class FermiTarget:
         if ret_code != 0:
             logger.warning(f"MINUIT return code: {ret_code}")
 
+        # 在计算 TS 和上限前单独保存重拟合结果，保留命令行 MINUIT 文件。
+        # Save the Python refit separately before TS and limit scans.
         # Save the Python refit's parameters before TS/upper-limit scans.
         # Keep the command-line MINUIT checkpoint unchanged.
         model_stem, model_ext = os.path.splitext(str(model_file))
@@ -636,19 +732,26 @@ class FermiTarget:
         logger.info("pyLikelihood MINUIT refit XML: %s", python_model)
 
         neg_log_likelihood = -like.logLike.value()
-        ts_values = {}
+        # 先取通量及误差，避免后续的 TS 和上限扫描影响误差读取。
+        # Capture fluxes and errors before any TS or upper-limit scans.
+        fluxes = {}
+        for name in summary_sources:
+            fluxes[name] = (
+                like.flux(name, self.emin, self.emax),
+                like.fluxError(name, self.emin, self.emax),
+                like.energyFlux(name, self.emin, self.emax),
+                like.energyFluxError(name, self.emin, self.emax),
+            )
 
+        results_path = Path(model_stem + "_pyLikelihood_results.dat")
+        ts_values = self._export_source_ts(like, model_file, results_path, fluxes, ret_code)
         for source_name in summary_sources:
-            photon_flux = like.flux(source_name, self.emin, self.emax)
-            photon_flux_error = like.fluxError(source_name, self.emin, self.emax)
-
-            energy_flux = like.energyFlux(source_name, self.emin, self.emax)
-            energy_flux_error = like.energyFluxError(source_name, self.emin, self.emax)
-
-            ts_value = like.Ts(source_name, reoptimize=True, verbosity=0)
-            ts_values[source_name] = ts_value
+            photon_flux, photon_flux_error, energy_flux, energy_flux_error = fluxes[source_name]
+            ts_value = ts_values[source_name]
 
             upper_limit_text = ""
+            # TS 低于 5 时尝试求光子通量上限，再按固定谱形换算。
+            # For TS below 5, estimate a photon limit and convert assuming a fixed shape.
             if ts_value < 5:
                 try:
                     upper_limits = UpperLimits(like)
@@ -699,6 +802,8 @@ class FermiTarget:
 
         return ts_values
 
+    # 每次拟合依次生成源图、初拟合模型和精拟合模型。
+    # Generate source maps, then run the preliminary and final fits.
     def run_gtsrcmap_gtlike2(self, input_model, summary_sources=None):
         """
         Complete fitting workflow:
@@ -725,6 +830,8 @@ class FermiTarget:
             output_srcmaps=srcmaps,
         )
 
+        # 先用 DRMNFB 寻找起点。
+        # Use DRMNFB to initialize the fit.
         # Step 2: First likelihood fit with DRMNFB
         fitted_drmnfb = self.run_gtlike(
             input_model=input_model,
@@ -733,6 +840,8 @@ class FermiTarget:
             srcmaps=generated_srcmaps,
         )
 
+        # 将初拟合 XML 交给 MINUIT 继续优化。
+        # Pass the preliminary XML to MINUIT for refinement.
         # Step 3: Second likelihood fit with MINUIT
         fitted_minuit = self.run_gtlike(
             input_model=fitted_drmnfb,
@@ -771,6 +880,8 @@ class FermiTarget:
 
         return fitted_minuit
 
+    # 在指定天空网格上扫描候选源的 TS。
+    # Scan the trial source across the requested sky grid.
     def run_gttsmap(
         self,
         statistic="BINNED",

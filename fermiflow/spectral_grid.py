@@ -13,11 +13,15 @@ from .spatial_grid import (load_grid_config, resolve_path, file_label,
                           write_submit_script, load_model_policy,
                           apply_model_policy_to_sources)
 
+# 按名称查找谱参数。
+# Look up a spectral parameter by name.
 def parameter(spectrum, name):
     p = spectrum.find(f"parameter[@name='{name}']")
     return float(p.get('value')) * float(p.get('scale', '1'))
 
 
+# 在独立 XML 中更换受检源的谱型。
+# Change the tested spectra in a separate XML.
 def make_model(input_model, output_model, selections):
     input_model, output_model = input_model.resolve(), output_model.resolve()
     if input_model == output_model or not output_model.name.endswith('_input.xml'):
@@ -66,6 +70,8 @@ def make_model(input_model, output_model, selections):
     print(f'Saved {output_model}; beta starts at zero; spatial parameters fixed')
 
 
+# 加载谱组合配置和路径。
+# Load spectral grid settings and paths.
 def settings(path):
     config = load_grid_config(path)
     base = config["base"]
@@ -73,6 +79,8 @@ def settings(path):
     return config, base, root
 
 
+# 写出具有统一表头的结果。
+# Write results with a shared CSV header.
 def write_csv(path, rows):
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", newline="", encoding="utf-8") as handle:
@@ -81,6 +89,8 @@ def write_csv(path, rows):
         writer.writerows(rows)
 
 
+# 验证项目和源名，准备谱组合。
+# Validate the project and sources before planning spectral fits.
 def generate(path):
     config, base, output = settings(path)
     template = resolve_path(base["input_model"], path.parent)
@@ -104,6 +114,8 @@ def generate(path):
         options = list(dict.fromkeys(aliases[str(m).lower()] for m in models))
         choices.append(options)
     planned = []
+    # 枚举每个源的候选谱型组合。
+    # Enumerate combinations of candidate spectra.
     for values in itertools.product(*choices):
         tag = "-".join(f"{file_label(n)}-{m}" for n, m in zip(names, values))
         if tag in tags:
@@ -120,6 +132,8 @@ def generate(path):
     slurm_values.setdefault("log_dir", str(output / "logs"))
     slurm = resolve_slurm_config(slurm_values, path.parent, output, "spectral_grid")
     rows, jobs = [], []
+    # 为每组模型生成独立输入文件和作业。
+    # Generate separate model files and jobs for each combination.
     for index, (tag, values, model) in enumerate(planned):
         make_model(template, model, [f"{n}={m.lower()}" for n,m in zip(names, values)])
         if policy:
@@ -142,6 +156,8 @@ def generate(path):
     print(f"Generated {len(rows)} combinations; submit manually: bash {slurm['sbatch_dir'] / 'submit_like.sh'}")
 
 
+# 检查日志及对应的 MINUIT 模型。
+# Validate the log and matching MINUIT model.
 def fit_result(row):
     log, model = Path(row["log"]), Path(row["final_model"])
     if not log.is_file() or not model.is_file():
@@ -153,6 +169,8 @@ def fit_result(row):
     return dict(row, neg_log_likelihood=nll, k=k, minuit_hesse=hesse, notes=warnings)
 
 
+# 汇总拟合结果并确定比较基准。
+# Collect fit results and select the reference.
 def compare(path, reference=None, csv_path=None):
     config, base, output = settings(path)
     with (output / "spectral_grid_manifest.csv").open(newline="") as handle:
@@ -183,6 +201,8 @@ def compare(path, reference=None, csv_path=None):
     # Compare one source at a time, holding all other spectral choices equal.
     pairs = []
     names = [s["name"] for s in config["sources"]]
+    # 计算曲率时只改变一个源的谱型。
+    # Vary only one source spectrum in each curvature test.
     for pl in completed:
         for lp in completed:
             changed = [n for n in names if pl[n] != lp[n]]
@@ -195,6 +215,8 @@ def compare(path, reference=None, csv_path=None):
         write_csv(output / "spectral_curvature.csv", pairs)
 
 
+# 根据参数选择生成或比较。
+# Select generation or comparison.
 def main():
     parser = argparse.ArgumentParser(prog="fermiflow spectral-grid", description=__doc__)
     parser.add_argument("--config", required=True, type=Path, help="Spectral-grid YAML defining sources and spectral models.")

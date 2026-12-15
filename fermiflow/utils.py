@@ -6,6 +6,8 @@ from datetime import datetime
 from pathlib import Path
 
 
+# 让终端和文件共用日志格式，重新配置时移除旧处理器。
+# Reset handlers so console and file logs do not accumulate duplicates.
 def configure_logger(logger, log_dir, basename, *, file_level=logging.DEBUG,
                      stream_level=logging.INFO):
     """Attach timestamped file and terminal handlers to ``logger``."""
@@ -38,6 +40,8 @@ def configure_logger(logger, log_dir, basename, *, file_level=logging.DEBUG,
     return log_file
 
 
+# 在流程边界记录异常，便于从日志定位失败步骤。
+# Log exceptions at the workflow boundary for diagnosis.
 def run_with_error_logging(main, logger, basename):
     """Log a workflow failure with its traceback and return a nonzero status."""
     try:
@@ -54,6 +58,8 @@ def run_with_error_logging(main, logger, basename):
     return 0
 
 
+# 在启动计算前检查所需文件。
+# Check required files before running tools.
 def require_file(path, label):
     """Return an existing file as an absolute Path."""
     path = Path(path).expanduser().resolve()
@@ -62,6 +68,8 @@ def require_file(path, label):
     return path
 
 
+# 用项目参数展开路径模板。
+# Expand path placeholders from the project context.
 def render_path(template, context):
     """Expand a ``str.format`` path template without resolving it."""
     return Path(str(template).format(**context)).expanduser()

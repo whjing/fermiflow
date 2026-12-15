@@ -8,6 +8,8 @@ from setuptools.command.build_py import build_py
 
 
 class BuildPy(build_py):
+    # 构建时把 Git 提交号写入安装包，供版本查询使用。
+    # Record the Git revision in the build for version reporting.
     def run(self):
         super().run()
         root = Path(__file__).resolve().parent

@@ -1,0 +1,67 @@
+# 从项目 scripts/ 运行。复用全能段数据，不对本配置运行 prepare。
+# 将 analysis 和 files 与全能段项目对齐。首次拟合沿用 sed_model 的自由参数设置。
+analysis:
+  target: "__TARGET__"
+  ra: 0.0  # 修改为 ROI 中心
+  dec: 0.0
+  roi_radius: 10.0
+  emin: 100.0  # MeV
+  emax: 500000.0
+  zmax: 90
+  evclass: 128
+  evtype: 3
+  irfs: P8R3_SOURCE_V3
+  mapsize_deg: 10.0
+  binsz: 0.05
+
+# paths 和 files 相对运行目录
+paths:
+  archive_dir: ~/data/fermi
+  shared_dir: ../shared
+  rawdata_dir: ../rawdata
+  products_dir: ../products_{energy_range}/sed
+  log_dir: "{products_dir}/logs"
+
+files:
+  ltcube: "{shared_dir}/{target}_ltcube.fits"
+  catalog: gll_psc_16yr_v38.xml
+  galactic: gll_iem_v07.fits
+  isotropic: iso_P8R3_SOURCE_V3_v1.txt
+  base_gti: "../products_{energy_range}/{analysis_name}_gti.fits"
+  sed_model: "{shared_dir}/{target}_sed_input.xml"  # 从全能段最佳模型准备
+
+pyLikelihood:
+  sources: ["__TARGET__"]  # 改为 XML 中需要汇总的源名
+
+sed_grid:
+  nbins: &nbins 6
+  nodes: []  # 或 [c001, c002, c003, c004, c005]
+  conda_sh: ~/miniforge3/etc/profile.d/conda.sh
+  # 若 XML 中背景源名与文件名主干不同，在此指定
+  # background_norms: [gll_iem_v07, iso_P8R3_SOURCE_V3_v1]
+
+# 仅 --refit 使用。只释放 TS 严格大于阈值的源、下列目标源和弥散背景的归一化。
+sed_filter:
+  nbins: *nbins
+  ts_threshold: 2.0
+  keep_normalization_sources: ["__TARGET__"]  # 改为 XML 中的目标源名
+  # 路径相对 YAML。更改能量范围、分箱或输出目录后同步修改配对，只保留需重跑的 bin。
+  jobs:
+    - ibin: 1
+      input_model: "../products_100MeV-500GeV/sed/bin_01_0p10-0p41GeV/__TARGET___sed_6bin01_input.xml"
+      results_file: "../products_100MeV-500GeV/sed/bin_01_0p10-0p41GeV/__TARGET___sed_6bin01_pyLikelihood_results.dat"
+    - ibin: 2
+      input_model: "../products_100MeV-500GeV/sed/bin_02_0p41-1p71GeV/__TARGET___sed_6bin02_input.xml"
+      results_file: "../products_100MeV-500GeV/sed/bin_02_0p41-1p71GeV/__TARGET___sed_6bin02_pyLikelihood_results.dat"
+    - ibin: 3
+      input_model: "../products_100MeV-500GeV/sed/bin_03_1p71-7p07GeV/__TARGET___sed_6bin03_input.xml"
+      results_file: "../products_100MeV-500GeV/sed/bin_03_1p71-7p07GeV/__TARGET___sed_6bin03_pyLikelihood_results.dat"
+    - ibin: 4
+      input_model: "../products_100MeV-500GeV/sed/bin_04_7p07-29p24GeV/__TARGET___sed_6bin04_input.xml"
+      results_file: "../products_100MeV-500GeV/sed/bin_04_7p07-29p24GeV/__TARGET___sed_6bin04_pyLikelihood_results.dat"
+    - ibin: 5
+      input_model: "../products_100MeV-500GeV/sed/bin_05_29p24-120p91GeV/__TARGET___sed_6bin05_input.xml"
+      results_file: "../products_100MeV-500GeV/sed/bin_05_29p24-120p91GeV/__TARGET___sed_6bin05_pyLikelihood_results.dat"
+    - ibin: 6
+      input_model: "../products_100MeV-500GeV/sed/bin_06_120p91-500p00GeV/__TARGET___sed_6bin06_input.xml"
+      results_file: "../products_100MeV-500GeV/sed/bin_06_120p91-500p00GeV/__TARGET___sed_6bin06_pyLikelihood_results.dat"

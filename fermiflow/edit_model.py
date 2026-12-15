@@ -27,6 +27,8 @@ NORMALIZATION_NAMES = {
 FIXED_SPECTRAL_NAMES = {"eb", "scale", "pivotenergy", "pivot_energy", "energyscale"}
 
 
+# 用球面角距判断源落在哪个区域，输入输出均为度。
+# Compute spherical separation in degrees for radial selection.
 def angular_separation_deg(ra1, dec1, ra2, dec2):
     """Return great-circle separation in degrees."""
     ra1, dec1, ra2, dec2 = map(math.radians, (ra1, dec1, ra2, dec2))
@@ -37,6 +39,8 @@ def angular_separation_deg(ra1, dec1, ra2, dec2):
     return math.degrees(math.acos(max(-1.0, min(1.0, cosine))))
 
 
+# 从空间模型读取赤经和赤纬。
+# Read sky coordinates from the spatial model.
 def source_position(source):
     """Return (RA, DEC) for sources with a SkyDir-like spatial model."""
     spatial = source.find("spatialModel")
@@ -52,6 +56,8 @@ def source_position(source):
         return None
 
 
+# 优先按坐标计算，缺少坐标时尝试 XML 中的 ROI_Center_Distance。
+# Prefer coordinates and fall back to the XML distance for map sources.
 def source_distance_deg(source, radial):
     """Use coordinates when available, otherwise the catalogue ROI distance.
 
@@ -73,6 +79,8 @@ def source_distance_deg(source, radial):
     return distance if math.isfinite(distance) and distance >= 0 else None
 
 
+# 按配置顺序匹配第一个满足半径条件的区域。
+# Use the first matching radial zone in configuration order.
 def policy_from_radial(source, radial):
     """Resolve a radial-zone policy, or return ``None`` without a position."""
     if not radial:
@@ -88,6 +96,8 @@ def policy_from_radial(source, radial):
     return radial.get("outside_policy", "fixed")
 
 
+# 只修改 free 标志，保留模型参数值。
+# Change free flags while preserving parameter values.
 def set_source_policy(source, policy):
     """Set one source's spectral freedom and return the number of changes.
 
@@ -102,6 +112,8 @@ def set_source_policy(source, policy):
     changed = 0
     spectrum = source.find("spectrum")
     norm_parameter = None
+    # 先识别归一化参数，避免误把谱形参数放开。
+    # Identify the normalization before applying the norm policy.
     if spectrum is not None:
         for parameter in spectrum.findall("parameter"):
             if parameter.get("name", "").lower() in NORMALIZATION_NAMES:
@@ -111,6 +123,8 @@ def set_source_policy(source, policy):
             parameters = spectrum.findall("parameter")
             norm_parameter = parameters[0] if parameters else None
 
+    # 默认固定所有参数，再按策略释放允许变化的谱参数。
+    # Start fixed and free only the spectral parameters allowed by the policy.
     for parameter in source.iter("parameter"):
         new_value = "0"
         if parameter in (spectrum.findall("parameter") if spectrum is not None else []):
@@ -119,6 +133,8 @@ def set_source_policy(source, policy):
                 new_value = "1"
             elif policy == "norm" and parameter is norm_parameter:
                 new_value = "1"
+            # 截断谱的 Index2 保持固定，谱形只允许 IndexS 和 ExpfactorS 变化。
+            # Keep Index2 fixed and vary only IndexS and ExpfactorS for the cutoff shape.
             if spectrum.get("type") == "PLSuperExpCutoff4":
                 if name == "index2":
                     new_value = "0"
@@ -130,6 +146,8 @@ def set_source_policy(source, policy):
     return changed
 
 
+# 依次检查指定源、弥散背景、弱源、径向规则和默认策略。
+# Check named sources, backgrounds, weak sources, radial zones and defaults in order.
 def policy_for_source(source, config, ts_values):
     """Resolve one source's policy; explicit source rules take precedence."""
     name = source.get("name", "")
@@ -143,6 +161,8 @@ def policy_for_source(source, config, ts_values):
 
     radial = config.get("radial")
     ts_filter = config.get("ts_filter", {})
+    # 只有已测 TS 严格低于阈值时才进入弱源分支。
+    # Apply the weak-source rule only for measured TS below the threshold.
     if name in ts_values and ts_values[name] < float(ts_filter.get("threshold", 0)):
         ts_radial = ts_filter.get("radial")
         if ts_radial:
@@ -164,6 +184,8 @@ def policy_for_source(source, config, ts_values):
     return config.get("default_policy", "fixed")
 
 
+# 先按字典读取结果，格式不完整时再提取逐源 TS。
+# Try a literal dictionary before extracting individual TS entries.
 def read_ts_values(results_file):
     """Read ``source name -> TS`` pairs from a gtlike ``*_results.dat`` file."""
     text = Path(results_file).read_text(encoding="utf-8", errors="replace")
@@ -187,10 +209,14 @@ def read_ts_values(results_file):
     return values
 
 
+# 统计 XML 中可自由变化的参数。
+# Count parameters marked free in the XML.
 def count_free_parameters(root):
     return sum(parameter.get("free") == "1" for parameter in root.iter("parameter"))
 
 
+# 整份模型共用一次 TS 读取，记录修改前后的参数数目。
+# Read TS once per model and track the free count before and after editing.
 def apply_model_policy_to_sources(root, config):
     """Update free flags in an in-memory XML model."""
     original_free_parameters = count_free_parameters(root)
@@ -210,6 +236,8 @@ def apply_model_policy_to_sources(root, config):
     return summary, original_free_parameters, count_free_parameters(root)
 
 
+# 读取原始模型并把策略应用结果写入输出 XML。
+# Apply the policy to the input tree and serialize the edited model.
 def apply_model_policy(input_model, output_model, config):
     """Apply a YAML-compatible policy dictionary and write a new XML model."""
     input_model = Path(input_model).expanduser().resolve()
@@ -223,11 +251,15 @@ def apply_model_policy(input_model, output_model, config):
     return result
 
 
+# 为未指定输出名的模型生成路径。
+# Derive the output path when no filename is given.
 def default_output_path(input_model):
     input_model = Path(input_model)
     return input_model.with_name(f"{input_model.stem}_edited{input_model.suffix}")
 
 
+# 以策略文件所在目录为基准解析结果文件。
+# Resolve the results path relative to the policy file.
 def load_model_policy(policy_file):
     """Read one standalone policy YAML; ``model_edit:`` is accepted for compatibility."""
     import yaml
@@ -249,6 +281,8 @@ def load_model_policy(policy_file):
     return policy
 
 
+# 将直接传入的命令行选项组织成与 YAML 一致的规则。
+# Translate CLI options into the YAML policy structure.
 def direct_policy(args):
     """Build a policy from optional terminal arguments."""
     policy = {"default_policy": args.default_policy}
@@ -271,6 +305,8 @@ def direct_policy(args):
     if source_rules:
         policy["sources"] = source_rules
 
+    # 将内外半径转换为谱形区和归一化区。
+    # Build the spectral and normalization zones from the radii.
     if args.free_spectral_within is not None or args.free_norm_until is not None:
         zones = []
         if args.free_spectral_within is not None:
@@ -291,6 +327,8 @@ def direct_policy(args):
     return policy
 
 
+# 声明模型路径和参数控制选项。
+# Define model paths and parameter controls.
 def parse_args():
     parser = argparse.ArgumentParser(prog="fermiflow model", description=__doc__.splitlines()[0])
     parser.add_argument("--input-model", type=Path, required=True, help="Source-model XML to edit.")
@@ -319,6 +357,8 @@ def parse_args():
     return parser.parse_args()
 
 
+# 选择规则来源，执行编辑并报告变化。
+# Select a policy, edit the XML and report changes.
 def main():
     args = parse_args()
     policy = load_model_policy(args.policy) if args.policy else direct_policy(args)
