@@ -295,14 +295,12 @@ def run_sed_bin(project, nbins, bin_index, model_policy=None):
     )
 
 
-# 在 MeV 下对数分箱，目录名用 GeV 表示，计算保留原精度。
-# Use full-precision MeV edges and rounded GeV labels for directories.
+# 能量边界按 MeV 对数分箱，目录名使用总箱数和从 1 开始的编号。
+# Keep logarithmic MeV edges and name directories by bin count and one-based index.
 def sed_bin_output_dir(project, nbins, bin_index):
     edges = np.geomspace(project["emin"], project["emax"], nbins + 1)
     emin, emax = float(edges[bin_index]), float(edges[bin_index + 1])
-    tag = f"bin_{bin_index + 1:02d}_{emin * 1e-3:.2f}-{emax * 1e-3:.2f}GeV".replace(
-        ".", "p"
-    )
+    tag = f"{nbins}bin{bin_index + 1:02d}"
     return (project["products_dir"] / tag).resolve(), emin, emax
 
 

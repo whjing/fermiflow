@@ -48,20 +48,20 @@ sed_filter:
   # 路径相对 YAML。更改能量范围、分箱或输出目录后同步修改配对，只保留需重跑的 bin。
   jobs:
     - ibin: 1
-      input_model: "../products_100MeV-500GeV/sed/bin_01_0p10-0p41GeV/__TARGET___sed_6bin01_input.xml"
-      results_file: "../products_100MeV-500GeV/sed/bin_01_0p10-0p41GeV/__TARGET___sed_6bin01_pyLikelihood_results.dat"
+      input_model: "../products_100MeV-500GeV/sed/6bin01/__TARGET___sed_6bin01_input.xml"
+      results_file: "../products_100MeV-500GeV/sed/6bin01/__TARGET___sed_6bin01_pyLikelihood_results.dat"
     - ibin: 2
-      input_model: "../products_100MeV-500GeV/sed/bin_02_0p41-1p71GeV/__TARGET___sed_6bin02_input.xml"
-      results_file: "../products_100MeV-500GeV/sed/bin_02_0p41-1p71GeV/__TARGET___sed_6bin02_pyLikelihood_results.dat"
+      input_model: "../products_100MeV-500GeV/sed/6bin02/__TARGET___sed_6bin02_input.xml"
+      results_file: "../products_100MeV-500GeV/sed/6bin02/__TARGET___sed_6bin02_pyLikelihood_results.dat"
     - ibin: 3
-      input_model: "../products_100MeV-500GeV/sed/bin_03_1p71-7p07GeV/__TARGET___sed_6bin03_input.xml"
-      results_file: "../products_100MeV-500GeV/sed/bin_03_1p71-7p07GeV/__TARGET___sed_6bin03_pyLikelihood_results.dat"
+      input_model: "../products_100MeV-500GeV/sed/6bin03/__TARGET___sed_6bin03_input.xml"
+      results_file: "../products_100MeV-500GeV/sed/6bin03/__TARGET___sed_6bin03_pyLikelihood_results.dat"
     - ibin: 4
-      input_model: "../products_100MeV-500GeV/sed/bin_04_7p07-29p24GeV/__TARGET___sed_6bin04_input.xml"
-      results_file: "../products_100MeV-500GeV/sed/bin_04_7p07-29p24GeV/__TARGET___sed_6bin04_pyLikelihood_results.dat"
+      input_model: "../products_100MeV-500GeV/sed/6bin04/__TARGET___sed_6bin04_input.xml"
+      results_file: "../products_100MeV-500GeV/sed/6bin04/__TARGET___sed_6bin04_pyLikelihood_results.dat"
     - ibin: 5
-      input_model: "../products_100MeV-500GeV/sed/bin_05_29p24-120p91GeV/__TARGET___sed_6bin05_input.xml"
-      results_file: "../products_100MeV-500GeV/sed/bin_05_29p24-120p91GeV/__TARGET___sed_6bin05_pyLikelihood_results.dat"
+      input_model: "../products_100MeV-500GeV/sed/6bin05/__TARGET___sed_6bin05_input.xml"
+      results_file: "../products_100MeV-500GeV/sed/6bin05/__TARGET___sed_6bin05_pyLikelihood_results.dat"
     - ibin: 6
-      input_model: "../products_100MeV-500GeV/sed/bin_06_120p91-500p00GeV/__TARGET___sed_6bin06_input.xml"
-      results_file: "../products_100MeV-500GeV/sed/bin_06_120p91-500p00GeV/__TARGET___sed_6bin06_pyLikelihood_results.dat"
+      input_model: "../products_100MeV-500GeV/sed/6bin06/__TARGET___sed_6bin06_input.xml"
+      results_file: "../products_100MeV-500GeV/sed/6bin06/__TARGET___sed_6bin06_pyLikelihood_results.dat"

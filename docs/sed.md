@@ -110,7 +110,7 @@ pyLikelihood:
 fermiflow run --config ../config/proj_100MeV.yaml --mode bin --nbins 6 --ibin 1
 ```
 
-`ibin` 从1到6分别执行，输出按能段放在 `products_100MeV-500GeV/bin_*/`。源摘要由 `pyLikelihood.sources` 控制，包含TS、photon flux、energy flux和谱参数。
+`ibin` 从1到6分别执行，输出按能段放在 `products_100MeV-500GeV/6bin01/ 至 products_100MeV-500GeV/6bin06/`。源摘要由 `pyLikelihood.sources` 控制，包含TS、photon flux、energy flux和谱参数。
 
 ## 仅筛选 XML
 
@@ -123,7 +123,7 @@ fermiflow sed-grid --config ../config/sed_grid.yaml --filter-only
 仅筛选时生成 `*-tsltX_input.xml` 并打印自由参数修改前后数量。如需批量使用已生成的 XML，移除合并配置中的 `sed_filter` 段，在 `sed_grid.refits` 逐项填写 `ibin` 和 `input_model`，再运行 `sed-grid --refit`。单个 bin 也可直接运行：
 
 ```bash
-fermiflow run --config ../config/proj_100MeV.yaml --mode bin-fit --nbins 6 --ibin 4 --input-model ../products_100MeV-500GeV/bin_04_.../myTarget_sed_6bin04-tslt2_input.xml
+fermiflow run --config ../config/proj_100MeV.yaml --mode bin-fit --nbins 6 --ibin 4 --input-model ../products_100MeV-500GeV/6bin04/myTarget_sed_6bin04-tslt2_input.xml
 ```
 
 ## 绘图辅助脚本
