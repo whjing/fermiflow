@@ -163,7 +163,7 @@ fermiflow spectral-grid --config ../config/spectral_100MeV.yaml --compare-likeli
 
 ## 7. 分能段 SED 与重拟合
 
-启用 Python 汇总并有匹配的目标源时，程序在 `*_pyLikelihood.xml` 旁写入 `*_pyLikelihood_results.dat`。该文件保留普通源的命令行 TS，对 `pyLikelihood.sources` 和缺少 TS 的延展源调用 `like.Ts(reoptimize=True)`，跳过自动补算银河及各向同性背景。逐源查看 `TS origin` 可确认来源。指定源另存通量和误差，能量通量单位为 MeV cm⁻² s⁻¹。原 MINUIT 文件保持不变。
+启用 Python 汇总并有匹配的目标源时，程序在 `*_pyLikelihood.xml` 旁写入 `*_pyLikelihood_results.dat`。该文件保留普通源的命令行 TS，对指定点源和至少有一个自由参数的指定延展源重新计算 TS。其他延展源仅在缺少有效 TS 且最终 MINUIT XML 中存在 `free="1"` 时补算。全固定延展源仅保留已有的命令行 TS，跳过 Python TS 和上限扫描。银河及各向同性背景不参与扫描。逐源查看 `TS origin` 可确认来源。指定源另存通量和误差，能量通量单位为 MeV cm⁻² s⁻¹。原 MINUIT 文件保持不变。
 
 新 SED 模板使用合并结果。旧配置需手动调整 `sed_filter.jobs[].results_file`。若只用已有 MINUIT 文件，仍可沿用原路径。要在每个能段测量两个源，请把两个 XML 源名同时列入 `pyLikelihood.sources` 和 `sed_filter.keep_normalization_sources`。
 

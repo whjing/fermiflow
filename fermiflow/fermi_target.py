@@ -639,7 +639,7 @@ class FermiTarget:
             logger.warning("No usable TS entries found in %s", cli_file)
         backgrounds = {Path(path).stem for path in (self.path_diffuse, self.path_pointsrc) if path}
         records = {}
-        scan = list(fluxes)
+        scan = []
 
         # 弥散背景与延展源都可能标为 DiffuseSource，需区分空间模板。
         # Distinguish extended sources from diffuse backgrounds by spatial type.
@@ -652,7 +652,15 @@ class FermiTarget:
             ts = cli_ts.get(name)
             if ts is not None and np.isfinite(ts):
                 records[name] = {"TS value": float(ts), "TS origin": "gtlike MINUIT"}
-            elif source.get("type") == "DiffuseSource" and name not in fluxes:
+
+            # 全固定的延展源只保留已有 TS，即使列入汇总也不重新扫描。
+            # Keep existing TS for fixed extended sources without rescanning them.
+            extended = source.get("type") == "DiffuseSource"
+            if extended and not any(p.get("free") == "1" for p in source.iter("parameter")):
+                if name in fluxes:
+                    logger.info("Skipping TS for %s: all extended-source parameters fixed", name)
+                continue
+            if name in fluxes or (extended and name not in records):
                 scan.append(name)
 
         # 只重算指定源及缺少 TS 的延展源。已有的命令行结果保留作对照。
@@ -746,6 +754,8 @@ class FermiTarget:
         results_path = Path(model_stem + "_pyLikelihood_results.dat")
         ts_values = self._export_source_ts(like, model_file, results_path, fluxes, ret_code)
         for source_name in summary_sources:
+            if source_name not in ts_values:
+                continue
             photon_flux, photon_flux_error, energy_flux, energy_flux_error = fluxes[source_name]
             ts_value = ts_values[source_name]
 
